@@ -1,0 +1,6 @@
+{
+  "name": "MultiShop",
+  "description": "Plateforme complète de gestion commerciale, sourcing, stock, prospection et boutique en ligne MultiShop.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
