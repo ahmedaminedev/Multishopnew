@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api.ts';
 import { formatDateTime, formatTnd } from '../lib/format.ts';
-import { Link, useRouter } from '../lib/router.tsx';
+import { Link, getTrackedOrderSource, useRouter } from '../lib/router.tsx';
 import { useApp } from '../lib/appContext.tsx';
 import { StatusBadge } from '../components/ui/StatusBadge.tsx';
 
@@ -720,6 +720,7 @@ export function CheckoutPage() {
     try {
       const res = await api.customer.post('/api/store/customer/orders', {
         ...form,
+        source: getTrackedOrderSource(),
         idempotencyKey,
       });
       await refreshCart();

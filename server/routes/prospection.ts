@@ -14,6 +14,7 @@ import {
   escapeRegex,
   isValidObjectId,
   requireSuperAdmin,
+  sanitizeImageUrl,
   sanitizeInput,
 } from '../security.ts';
 import { calculatePackPricing, getOrCreateStoreSettings, roundTnd } from '../pricing.ts';
@@ -24,12 +25,34 @@ const router = Router();
 const requireStaff = createStaffMiddleware(User);
 router.use(requireStaff);
 
+function combineDateAndTime(dateValue: string | Date, timeStr?: string): Date {
+  const raw = String(dateValue || '').trim();
+  const timeMatch = /^(\d{1,2}):(\d{2})$/.exec(String(timeStr || '').trim());
+
+  // Parse YYYY-MM-DD safely in local time rather than UTC midnight shift
+  const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  let d: Date;
+  if (ymd) {
+    d = new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]), 9, 0, 0, 0);
+  } else {
+    d = new Date(dateValue);
+  }
+  if (Number.isNaN(d.getTime())) return new Date();
+  if (timeMatch) {
+    d.setHours(Number(timeMatch[1]), Number(timeMatch[2]), 0, 0);
+  } else if (!raw.includes('T') && !ymd) {
+    d.setHours(9, 0, 0, 0);
+  }
+  return d;
+}
+
 async function getTargetPricing(targetType: 'product' | 'pack', targetId: string) {
   if (targetType === 'product') {
     const product = await Product.findById(targetId).lean();
     if (!product) throw new Error('Produit introuvable.');
     return {
       label: product.name,
+      estimatedCost: Number(product.estimatedCost) || 0,
       minAllowedPrice: Number(product.minAllowedPrice) || 0,
       forecastPrice: Number(product.forecastPrice) || 0,
       storePrice: Number(product.storePrice) || 0,
@@ -46,6 +69,7 @@ async function getTargetPricing(targetType: 'product' | 'pack', targetId: string
   const calc = await calculatePackPricing(compCosts, pack.storePrice);
   return {
     label: pack.name,
+    estimatedCost: calc.estimatedCost,
     minAllowedPrice: calc.minAllowedPrice,
     forecastPrice: calc.forecastPrice,
     storePrice: Number(pack.storePrice) || calc.forecastPrice,
@@ -179,13 +203,19 @@ router.patch('/clients/:id', async (req: AuthenticatedRequest, res) => {
 
 // ================= INTERACTIONS & MINIMUM PRICE CHECK =================
 
-router.get('/interactions/min-price', async (req, res) => {
+router.get('/interactions/min-price', async (req: AuthenticatedRequest, res) => {
   try {
     const targetType = req.query.targetType === 'pack' ? 'pack' : 'product';
     const targetId = String(req.query.targetId || '');
     if (!isValidObjectId(targetId)) return res.status(400).json({ error: 'Cible invalide.' });
     const info = await getTargetPricing(targetType, targetId);
-    res.json(info);
+    res.json({
+      label: info.label,
+      minAllowedPrice: info.minAllowedPrice,
+      forecastPrice: info.forecastPrice,
+      storePrice: info.storePrice,
+      ...(req.staffUser!.role === 'super_admin' ? { estimatedCost: info.estimatedCost } : {}),
+    });
   } catch (err: any) {
     res.status(404).json({ error: err?.message || 'Élément introuvable.' });
   }
@@ -195,12 +225,29 @@ router.get('/interactions', async (req, res) => {
   try {
     const clientId = String(req.query.clientId || '');
     const status = String(req.query.status || '');
+    const q = String(req.query.q || '').trim();
     const filter: any = {};
     if (isValidObjectId(clientId)) filter.clientId = clientId;
     if (status) filter.status = status;
 
+    if (q) {
+      const rx = new RegExp(escapeRegex(q), 'i');
+      const [matchingClients, matchingProducts, matchingPacks] = await Promise.all([
+        ProspectClient.find({ $or: [{ name: rx }, { phone: rx }] }).distinct('_id'),
+        Product.find({ $or: [{ name: rx }, { reference: rx }] }).distinct('_id'),
+        Pack.find({ $or: [{ name: rx }, { reference: rx }] }).distinct('_id'),
+      ]);
+      filter.$or = [
+        { notes: rx },
+        { contactSource: rx },
+        ...(matchingClients.length ? [{ clientId: { $in: matchingClients } }] : []),
+        ...(matchingProducts.length ? [{ productId: { $in: matchingProducts } }] : []),
+        ...(matchingPacks.length ? [{ packId: { $in: matchingPacks } }] : []),
+      ];
+    }
+
     const items = await Interaction.find(filter)
-      .populate('clientId', 'name phone status')
+      .populate('clientId', 'name phone status source')
       .populate('productId', 'name reference storePrice')
       .populate('packId', 'name reference storePrice')
       .sort({ date: -1, createdAt: -1 })
@@ -253,13 +300,26 @@ router.post('/interactions', async (req: AuthenticatedRequest, res) => {
       });
     }
 
+    const client = await ProspectClient.findById(body.clientId);
+    const parsedDate = body.date ? new Date(body.date) : new Date();
+    const interactionDate = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+    const remindBeforeHours =
+      body.remindBeforeHours !== undefined && body.remindBeforeHours !== ''
+        ? Math.max(0, Number(body.remindBeforeHours) || 0)
+        : 4;
+    const discussionCapture = sanitizeImageUrl(body.discussionCapture);
+    const contactSource = String(body.contactSource || client?.source || 'Facebook').trim() || 'Facebook';
+    const nextDueDate = body.nextContactDate
+      ? combineDateAndTime(body.nextContactDate, body.nextContactTime)
+      : null;
+
     const interaction = await Interaction.create({
       clientId: body.clientId,
       targetType,
       productId: targetType === 'product' ? targetId : null,
       packId: targetType === 'pack' ? targetId : null,
-      date: body.date ? new Date(body.date) : new Date(),
-      time: String(body.time || new Date().toTimeString().slice(0, 5)),
+      date: interactionDate,
+      time: String(body.time || interactionDate.toTimeString().slice(0, 5)),
       quantity,
       proposedUnitPrice,
       hasDiscount,
@@ -271,32 +331,38 @@ router.post('/interactions', async (req: AuthenticatedRequest, res) => {
       superAdminExceptionBy: superAdminExceptionApproved ? req.staffUser!.id : null,
       superAdminExceptionNote: superAdminExceptionApproved ? String(body.exceptionNote || 'Exception Super Admin') : '',
       status: body.status || 'Prix proposé',
+      contactSource,
+      discussionCapture,
       notes: String(body.notes || ''),
-      nextContactDate: body.nextContactDate ? new Date(body.nextContactDate) : null,
+      nextContactDate: nextDueDate,
+      remindBeforeHours,
       collaboratorId: req.staffUser!.id,
       collaboratorName: req.staffUser!.name,
     });
 
     // Update client status if Nouveau
-    const client = await ProspectClient.findById(body.clientId);
     if (client && client.status === 'Nouveau') {
       client.status = 'Contacté';
       await client.save();
     }
 
-    // Optional automatic follow-up creation when nextContactDate is provided
-    if (body.nextContactDate) {
+    // Automatic follow-up creation when nextContactDate is provided
+    if (nextDueDate) {
+      const hh = String(nextDueDate.getHours()).padStart(2, '0');
+      const mm = String(nextDueDate.getMinutes()).padStart(2, '0');
       await FollowUp.create({
         clientId: body.clientId,
         interactionId: interaction._id,
         targetType,
         productId: targetType === 'product' ? targetId : null,
         packId: targetType === 'pack' ? targetId : null,
-        scheduledDate: new Date(body.nextContactDate),
-        scheduledTime: String(body.nextContactTime || ''),
-        reason: String(body.followUpReason || `Relance suite interaction (${pricing.label})`),
+        scheduledDate: nextDueDate,
+        scheduledTime: String(body.nextContactTime || `${hh}:${mm}`),
+        reason: String(body.followUpReason || `Relance suite négociation (${pricing.label})`),
         notes: String(body.notes || ''),
         status: 'À faire',
+        remindBeforeHours,
+        discussionCapture,
         assignedTo: req.staffUser!.id,
         assignedToName: req.staffUser!.name,
         createdBy: req.staffUser!.id,
@@ -310,11 +376,11 @@ router.post('/interactions', async (req: AuthenticatedRequest, res) => {
       actorRole: req.staffUser!.role,
       action: superAdminExceptionApproved
         ? 'Interaction client (avec exception prix Super Admin)'
-        : 'Enregistrement interaction prospection',
+        : 'Enregistrement négociation client',
       entityType: 'Interaction',
       entityId: String(interaction._id),
       entityLabel: `${client?.name || 'Client'} — ${pricing.label}`,
-      details: `Prix proposé: ${finalProposedUnitPrice} DT (Min: ${pricing.minAllowedPrice} DT)`,
+      details: `Source: ${contactSource} · Prix proposé: ${finalProposedUnitPrice} DT (Min: ${pricing.minAllowedPrice} DT)`,
     });
 
     res.status(201).json({ item: { ...interaction.toObject(), id: String(interaction._id) } });
@@ -405,17 +471,27 @@ router.post('/follow-ups', async (req: AuthenticatedRequest, res) => {
       }
     }
 
+    const dueDate = combineDateAndTime(body.scheduledDate, body.scheduledTime);
+    const hh = String(dueDate.getHours()).padStart(2, '0');
+    const mm = String(dueDate.getMinutes()).padStart(2, '0');
+    const remindBeforeHours =
+      body.remindBeforeHours !== undefined && body.remindBeforeHours !== ''
+        ? Math.max(0, Number(body.remindBeforeHours) || 0)
+        : 4;
+
     const doc = await FollowUp.create({
       clientId: body.clientId,
       interactionId: isValidObjectId(body.interactionId) ? body.interactionId : null,
       targetType: ['product', 'pack', 'general'].includes(body.targetType) ? body.targetType : 'general',
       productId: isValidObjectId(body.productId) ? body.productId : null,
       packId: isValidObjectId(body.packId) ? body.packId : null,
-      scheduledDate: new Date(body.scheduledDate),
-      scheduledTime: String(body.scheduledTime || ''),
+      scheduledDate: dueDate,
+      scheduledTime: String(body.scheduledTime || `${hh}:${mm}`),
       reason: String(body.reason).trim(),
       notes: String(body.notes || ''),
       status: body.status || 'À faire',
+      remindBeforeHours,
+      discussionCapture: sanitizeImageUrl(body.discussionCapture),
       assignedTo: assigneeId,
       assignedToName: assigneeName,
       createdBy: req.staffUser!.id,
@@ -445,11 +521,18 @@ router.patch('/follow-ups/:id', async (req: AuthenticatedRequest, res) => {
     if (!doc) return res.status(404).json({ error: 'Follow-up introuvable.' });
 
     const body = sanitizeInput(req.body || {});
-    if (body.scheduledDate !== undefined) doc.scheduledDate = new Date(body.scheduledDate);
-    if (body.scheduledTime !== undefined) doc.scheduledTime = String(body.scheduledTime);
+    if (body.scheduledDate !== undefined || body.scheduledTime !== undefined) {
+      const nextDateVal = body.scheduledDate !== undefined ? body.scheduledDate : doc.scheduledDate;
+      const nextTimeVal = body.scheduledTime !== undefined ? String(body.scheduledTime) : doc.scheduledTime;
+      doc.scheduledDate = combineDateAndTime(nextDateVal, nextTimeVal);
+      if (body.scheduledTime !== undefined) doc.scheduledTime = String(body.scheduledTime);
+    }
     if (body.reason !== undefined) doc.reason = String(body.reason).trim();
     if (body.notes !== undefined) doc.notes = String(body.notes);
     if (body.status !== undefined) doc.status = body.status;
+    if (body.remindBeforeHours !== undefined) {
+      doc.remindBeforeHours = Math.max(0, Number(body.remindBeforeHours) || 0);
+    }
     await doc.save();
 
     res.json({ item: { ...doc.toObject(), id: String(doc._id) } });
@@ -462,18 +545,64 @@ router.patch('/follow-ups/:id', async (req: AuthenticatedRequest, res) => {
 
 router.get('/sales', async (req, res) => {
   try {
+    const q = String(req.query.q || '').trim();
     const status = String(req.query.status || '');
+    const dateFrom = String(req.query.dateFrom || '');
+    const dateTo = String(req.query.dateTo || '');
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
+    const sortBy = String(req.query.sortBy || 'saleDate');
+    const sortDir = req.query.sortDir === 'asc' ? 1 : -1;
+
     const filter: any = {};
     if (status) filter.status = status;
+
+    if (dateFrom || dateTo) {
+      filter.saleDate = {};
+      if (dateFrom) filter.saleDate.$gte = new Date(dateFrom);
+      if (dateTo) {
+        const end = new Date(dateTo);
+        end.setHours(23, 59, 59, 999);
+        filter.saleDate.$lte = end;
+      }
+    }
+
+    if (q) {
+      const rx = new RegExp(escapeRegex(q), 'i');
+      const [matchingClients, matchingProducts, matchingPacks] = await Promise.all([
+        ProspectClient.find({ $or: [{ name: rx }, { phone: rx }] }).distinct('_id'),
+        Product.find({ $or: [{ name: rx }, { reference: rx }] }).distinct('_id'),
+        Pack.find({ $or: [{ name: rx }, { reference: rx }] }).distinct('_id'),
+      ]);
+      filter.$or = [
+        { saleNumber: rx },
+        { notes: rx },
+        ...(matchingClients.length ? [{ clientId: { $in: matchingClients } }] : []),
+        ...(matchingProducts.length ? [{ productId: { $in: matchingProducts } }] : []),
+        ...(matchingPacks.length ? [{ packId: { $in: matchingPacks } }] : []),
+      ];
+    }
+
+    const total = await Sale.countDocuments(filter);
+    const allowedSort = ['saleDate', 'totalPrice', 'quantity', 'createdAt'].includes(sortBy)
+      ? sortBy
+      : 'saleDate';
 
     const items = await Sale.find(filter)
       .populate('clientId', 'name phone')
       .populate('productId', 'name reference')
       .populate('packId', 'name reference')
-      .sort({ saleDate: -1, createdAt: -1 })
+      .sort({ [allowedSort]: sortDir, createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
       .lean();
 
-    res.json({ items: items.map((s: any) => ({ ...s, id: String(s._id) })) });
+    res.json({
+      items: items.map((s: any) => ({ ...s, id: String(s._id) })),
+      total,
+      page,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    });
   } catch {
     res.status(500).json({ error: 'Erreur lors du chargement des ventes.' });
   }

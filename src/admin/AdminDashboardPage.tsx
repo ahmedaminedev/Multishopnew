@@ -47,6 +47,7 @@ export function AdminDashboardPage() {
 
   const kpis = data?.kpis || {};
   const sec = data?.sections || {};
+  const reminders = data?.reminders || { supplierReminders: [], clientReminders: [], supplierCount: 0, clientCount: 0 };
 
   const kpiCards = [
     { label: 'Future Products', value: kpis.totalFutureProducts ?? 0, icon: Sparkles, to: '/admin/future-products', tone: 'text-blue-600 bg-blue-50' },
@@ -90,6 +91,29 @@ export function AdminDashboardPage() {
           </button>
         </div>
       </div>
+
+      {Number(kpis.unreviewedDuplicateOrderAlerts) > 0 && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <div className="text-xs text-amber-950">
+              <p className="font-bold text-sm">
+                Alerte commandes clients : {kpis.unreviewedDuplicateOrderAlerts} client(s) à vérifier
+              </p>
+              <p className="text-amber-800 mt-0.5">
+                Des commandes identiques ou multi-sources (Site Web, Facebook, TikTok, Instagram) sont en cours pour le même client.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate('/admin/orders')}
+            className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer"
+          >
+            Vérifier les commandes →
+          </button>
+        </div>
+      )}
 
       {/* 15 KPI Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5">
@@ -167,50 +191,74 @@ export function AdminDashboardPage() {
           ))}
         </DashboardPanel>
 
-        {/* 3. Follow-ups en retard */}
+        {/* 3. Retours grossistes à suivre (Sourcing - séparé des clients) */}
         <DashboardPanel
-          title="Follow-ups en retard"
-          actionLabel="Gérer"
-          onAction={() => navigate('/admin/follow-ups')}
-          empty={!sec.overdueFollowUps?.length}
-          emptyText="Aucun follow-up en retard."
+          title={`Retours grossistes à suivre (${reminders.supplierCount || 0})`}
+          actionLabel="Fournisseurs"
+          onAction={() => navigate('/admin/suppliers')}
+          empty={!reminders.supplierReminders?.length}
+          emptyText="Aucun retour grossiste imminent ou en retard."
         >
-          {(sec.overdueFollowUps || []).map((f: any) => (
+          {(reminders.supplierReminders || []).map((r: any) => (
             <div
-              key={f.id}
-              onClick={() => navigate(`/admin/clients/${f.clientId?._id || f.clientId}`)}
-              className="flex items-center justify-between py-2.5 px-2 rounded-xl hover:bg-red-50/50 cursor-pointer gap-3"
+              key={r.interactionId}
+              onClick={() => navigate(`/admin/suppliers/${r.supplierId}`)}
+              className={`flex items-center justify-between py-2.5 px-2 rounded-xl cursor-pointer gap-3 ${
+                r.urgency === 'overdue' ? 'hover:bg-red-50/50' : 'hover:bg-slate-50'
+              }`}
             >
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-900 truncate">{f.clientId?.name}</p>
-                <p className="text-xs text-red-600 truncate">{f.reason} · {formatDate(f.scheduledDate)}</p>
+                <p className="text-sm font-semibold text-slate-900 truncate">
+                  {r.supplierName}
+                  {r.futureProductName && <span className="font-normal text-slate-500"> · {r.futureProductName}</span>}
+                </p>
+                <p className={`text-xs truncate ${r.urgency === 'overdue' ? 'text-red-600' : 'text-amber-700'}`}>
+                  {formatDateTime(r.dueAt)} · {r.note}
+                </p>
               </div>
-              <StatusBadge label={f.status} />
+              <span className={`text-xs font-bold shrink-0 ${r.urgency === 'overdue' ? 'text-red-600' : 'text-amber-700'}`}>
+                {r.urgency === 'overdue' ? 'En retard' : 'Bientôt'}
+              </span>
             </div>
           ))}
         </DashboardPanel>
 
-        {/* 4. Follow-ups du jour */}
+        {/* 4. Relances clients actives & Follow-ups du jour (Prospection) */}
         <DashboardPanel
-          title="Follow-ups du jour"
-          actionLabel="Voir planning"
+          title={`Relances clients actives (${reminders.clientCount || 0})`}
+          actionLabel="Follow-ups"
           onAction={() => navigate('/admin/follow-ups')}
-          empty={!sec.todayFollowUps?.length}
-          emptyText="Aucun follow-up prévu aujourd’hui."
+          empty={!reminders.clientReminders?.length && !sec.todayFollowUps?.length && !sec.overdueFollowUps?.length}
+          emptyText="Aucune relance client urgente ou prévue aujourd’hui."
         >
-          {(sec.todayFollowUps || []).map((f: any) => (
-            <div
-              key={f.id}
-              onClick={() => navigate(`/admin/clients/${f.clientId?._id || f.clientId}`)}
-              className="flex items-center justify-between py-2.5 px-2 rounded-xl hover:bg-slate-50 cursor-pointer gap-3"
-            >
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-900 truncate">{f.clientId?.name}</p>
-                <p className="text-xs text-slate-500 truncate">{f.reason} {f.scheduledTime && `(${f.scheduledTime})`}</p>
+          {(reminders.clientReminders?.length
+            ? reminders.clientReminders
+            : [...(sec.overdueFollowUps || []), ...(sec.todayFollowUps || [])]
+          ).map((f: any) => {
+            const clientId = f.clientId?._id || f.clientId;
+            const clientName = f.clientName || f.clientId?.name;
+            const due = f.dueAt || f.scheduledDate;
+            const isOverdue = f.urgency === 'overdue' || (due && new Date(due).getTime() < Date.now());
+            return (
+              <div
+                key={f.id}
+                onClick={() => navigate(`/admin/clients/${clientId}`)}
+                className={`flex items-center justify-between py-2.5 px-2 rounded-xl cursor-pointer gap-3 ${
+                  isOverdue ? 'hover:bg-red-50/50' : 'hover:bg-slate-50'
+                }`}
+              >
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-slate-900 truncate">{clientName}</p>
+                  <p className={`text-xs truncate ${isOverdue ? 'text-red-600' : 'text-slate-600'}`}>
+                    {f.reason} · {formatDateTime(due)}
+                  </p>
+                </div>
+                <span className={`text-xs font-bold shrink-0 ${isOverdue ? 'text-red-600' : 'text-amber-700'}`}>
+                  {isOverdue ? 'En retard' : 'Bientôt'}
+                </span>
               </div>
-              <StatusBadge label={f.status} />
-            </div>
-          ))}
+            );
+          })}
         </DashboardPanel>
 
         {/* 5. Produits avec stock faible */}

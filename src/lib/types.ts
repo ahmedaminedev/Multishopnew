@@ -70,12 +70,43 @@ export interface PricingResult {
   estimatedMarginPercent?: number;
 }
 
+export interface ProductFaq {
+  question: string;
+  answer: string;
+}
+
+export interface HeroSlide {
+  badge: string;
+  titleStart: string;
+  titleHighlight: string;
+  subtitle: string;
+  ctaLabel: string;
+  ctaTo: string;
+  image?: string;
+}
+
+export interface PublicStoreSettings {
+  storeName: string;
+  logoUrl?: string;
+  aboutText?: string;
+  contactPhone?: string;
+  contactEmail?: string;
+  contactAddress?: string;
+  heroSlides?: HeroSlide[];
+}
+
 export interface PublicProduct {
   id: string;
   name: string;
   reference: string;
   images: string[];
+  shortDescription?: string;
   description: string;
+  posterImage?: string;
+  highlights?: string[];
+  videoUrl?: string;
+  faqs?: ProductFaq[];
+  similarProductIds?: string[];
   type: { id: string; name: string } | null;
   category: { id: string; name: string } | null;
   ageRange: { id: string; label: string } | null;

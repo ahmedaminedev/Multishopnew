@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
-import { Router } from 'express';
+import express, { Router } from 'express';
 import {
   ActivityLog,
   FollowUp,
@@ -22,7 +22,19 @@ const router = Router();
 const requireStaff = createStaffMiddleware(User);
 router.use(requireStaff);
 
-// ================= DASHBOARD (14 KPIs + 9 SECTIONS) =================
+function resolveFollowUpDueAt(scheduledDate: Date | string, scheduledTime?: string): Date {
+  const d = new Date(scheduledDate);
+  if (Number.isNaN(d.getTime())) return new Date();
+  const timeMatch = /^(\d{1,2}):(\d{2})$/.exec(String(scheduledTime || '').trim());
+  if (timeMatch) {
+    d.setHours(Number(timeMatch[1]), Number(timeMatch[2]), 0, 0);
+  } else if (d.getHours() === 0 && d.getMinutes() === 0 && d.getSeconds() === 0) {
+    d.setHours(9, 0, 0, 0);
+  }
+  return d;
+}
+
+// ================= DASHBOARD (15 KPIs + 9 SECTIONS + SEPARATED REMINDERS) =================
 
 router.get('/dashboard', async (_req, res) => {
   try {
@@ -54,7 +66,9 @@ router.get('/dashboard', async (_req, res) => {
       latestSales,
       recentActivities,
       awaitingReceptionPurchases,
-      pendingStoreOrdersCount,
+      pendingStoreOrdersList,
+      activeFollowUpsForAlerts,
+      suppliersWithPendingFollowUps,
     ] = await Promise.all([
       FutureProduct.countDocuments({ isArchived: false }),
       FutureProduct.countDocuments({ isArchived: false, status: 'En négociation' }),
@@ -128,7 +142,7 @@ router.get('/dashboard', async (_req, res) => {
         .sort({ expectedDeliveryDate: 1, createdAt: -1 })
         .limit(6)
         .lean(),
-      StoreOrder.countDocuments({
+      StoreOrder.find({
         $or: [
           { status: 'En cours' },
           {
@@ -137,8 +151,135 @@ router.get('/dashboard', async (_req, res) => {
             deliveryStatus: { $nin: ['Livrée au client', 'Retour'] },
           },
         ],
-      }),
+      })
+        .select('customerId customerPhone normalizedPhone duplicateReviewed')
+        .lean(),
+      FollowUp.find({ status: { $in: ['À faire', 'En cours'] } })
+        .populate('clientId', 'name phone')
+        .populate('productId', 'name')
+        .populate('packId', 'name')
+        .lean(),
+      Supplier.find({
+        isArchived: false,
+        interactions: {
+          $elemMatch: {
+            outcome: 'En attente de retour',
+            followUpDone: { $ne: true },
+            followUpDate: { $ne: null },
+          },
+        },
+      })
+        .select('name phone interactions')
+        .lean(),
     ]);
+
+    // Compute separated advance-notice reminders for Clients (Prospection) and Suppliers (Sourcing)
+    const nowMs = now.getTime();
+    const allClientReminders: any[] = [];
+    for (const f of activeFollowUpsForAlerts as any[]) {
+      if (!f.scheduledDate) continue;
+      const dueAt = resolveFollowUpDueAt(f.scheduledDate, f.scheduledTime);
+      const remindHours = Math.max(0, Number(f.remindBeforeHours ?? 4));
+      const alertStartMs = dueAt.getTime() - remindHours * 3600_000;
+      if (nowMs >= alertStartMs) {
+        allClientReminders.push({
+          id: String(f._id),
+          clientId: String(f.clientId?._id || f.clientId || ''),
+          clientName: f.clientId?.name || 'Client',
+          clientPhone: f.clientId?.phone || '',
+          reason: f.reason,
+          targetName: f.productId?.name || f.packId?.name || '',
+          dueAt: dueAt.toISOString(),
+          scheduledTime: f.scheduledTime || '',
+          remindBeforeHours: remindHours,
+          urgency: nowMs > dueAt.getTime() ? 'overdue' : 'upcoming',
+        });
+      }
+    }
+    allClientReminders.sort((a, b) => new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime());
+
+    const referencedFpIds = new Set<string>();
+    for (const s of suppliersWithPendingFollowUps as any[]) {
+      for (const it of s.interactions || []) {
+        if (it.futureProductId) referencedFpIds.add(String(it.futureProductId));
+      }
+    }
+    const fpDocs = referencedFpIds.size
+      ? await FutureProduct.find({ _id: { $in: Array.from(referencedFpIds) } }).select('name').lean()
+      : [];
+    const fpNameMap = new Map(fpDocs.map((fp: any) => [String(fp._id), fp.name]));
+
+    const allSupplierReminders: any[] = [];
+    for (const s of suppliersWithPendingFollowUps as any[]) {
+      for (const it of s.interactions || []) {
+        if (it.outcome !== 'En attente de retour' || it.followUpDone || !it.followUpDate) continue;
+        const dueAt = new Date(it.followUpDate);
+        if (Number.isNaN(dueAt.getTime())) continue;
+        const remindHours = Math.max(0, Number(it.remindBeforeHours ?? 4));
+        const alertStartMs = dueAt.getTime() - remindHours * 3600_000;
+        if (nowMs >= alertStartMs) {
+          const fpId = it.futureProductId ? String(it.futureProductId) : '';
+          allSupplierReminders.push({
+            supplierId: String(s._id),
+            supplierName: s.name,
+            supplierPhone: s.phone || '',
+            interactionId: String(it._id),
+            futureProductId: fpId,
+            futureProductName: fpId ? fpNameMap.get(fpId) || '' : '',
+            contactSource: it.contactSource || 'Téléphone',
+            proposedUnitPrice: it.proposedUnitPrice ?? null,
+            note: it.note || '',
+            dueAt: dueAt.toISOString(),
+            remindBeforeHours: remindHours,
+            urgency: nowMs > dueAt.getTime() ? 'overdue' : 'upcoming',
+          });
+        }
+      }
+    }
+    allSupplierReminders.sort((a, b) => new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime());
+
+    const pendingStoreOrdersCount = pendingStoreOrdersList.length;
+
+    // Connected-component check for unreviewed duplicate/multi-source ongoing orders
+    const nOrders = pendingStoreOrdersList.length;
+    const parent = Array.from({ length: nOrders }, (_, i) => i);
+    const findRoot = (i: number): number => (parent[i] === i ? i : (parent[i] = findRoot(parent[i])));
+    const unite = (a: number, b: number) => {
+      const ra = findRoot(a);
+      const rb = findRoot(b);
+      if (ra !== rb) parent[rb] = ra;
+    };
+    const phoneMap = new Map<string, number>();
+    const custMap = new Map<string, number>();
+    for (let i = 0; i < nOrders; i++) {
+      const ord: any = pendingStoreOrdersList[i];
+      const phone =
+        ord.normalizedPhone ||
+        String(ord.customerPhone || '')
+          .replace(/\D/g, '')
+          .replace(/^216(?=\d{8})/, '');
+      if (phone) {
+        if (phoneMap.has(phone)) unite(i, phoneMap.get(phone)!);
+        else phoneMap.set(phone, i);
+      }
+      if (ord.customerId) {
+        const cid = String(ord.customerId);
+        if (custMap.has(cid)) unite(i, custMap.get(cid)!);
+        else custMap.set(cid, i);
+      }
+    }
+    const orderBuckets = new Map<number, any[]>();
+    for (let i = 0; i < nOrders; i++) {
+      const r = findRoot(i);
+      if (!orderBuckets.has(r)) orderBuckets.set(r, []);
+      orderBuckets.get(r)!.push(pendingStoreOrdersList[i]);
+    }
+    let unreviewedDuplicateOrderAlerts = 0;
+    for (const grp of orderBuckets.values()) {
+      if (grp.length >= 2 && grp.some((o: any) => !o.duplicateReviewed)) {
+        unreviewedDuplicateOrderAlerts += 1;
+      }
+    }
 
     let fpConfirmedSuppliersCount = 0;
     if (fpWithConfirmedSuppliersIds.length > 0) {
@@ -168,6 +309,15 @@ router.get('/dashboard', async (_req, res) => {
         confirmedSalesCount,
         availablePacksCount,
         pendingStoreOrdersCount,
+        unreviewedDuplicateOrderAlerts,
+        activeRemindersCount: allSupplierReminders.length + allClientReminders.length,
+      },
+      reminders: {
+        totalCount: allSupplierReminders.length + allClientReminders.length,
+        supplierCount: allSupplierReminders.length,
+        clientCount: allClientReminders.length,
+        supplierReminders: allSupplierReminders.slice(0, 12),
+        clientReminders: allClientReminders.slice(0, 12),
       },
       sections: {
         latestFutureProducts: latestFutureProducts.map((i: any) => ({ ...i, id: String(i._id) })),
@@ -302,5 +452,65 @@ router.post('/upload', async (req, res) => {
     res.status(500).json({ error: 'Erreur lors de l’enregistrement de l’image.' });
   }
 });
+
+// ================= SAFE VIDEO UPLOAD =================
+
+router.post(
+  '/upload-video',
+  express.raw({
+    type: ['video/mp4', 'video/webm', 'video/quicktime', 'application/octet-stream'],
+    limit: '25mb',
+  }),
+  async (req, res) => {
+    try {
+      const buffer = req.body;
+      if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
+        return res.status(400).json({ error: 'Fichier vidéo vide ou format non reconnu.' });
+      }
+      if (buffer.length > 25 * 1024 * 1024) {
+        return res.status(400).json({ error: 'Vidéo trop volumineuse (25 Mo maximum).' });
+      }
+
+      const contentType = String(req.headers['content-type'] || '').toLowerCase().split(';')[0].trim();
+      const hasMp4Magic = buffer.length >= 8 && buffer.slice(4, 8).toString('ascii') === 'ftyp';
+      const hasWebmMagic =
+        buffer.length >= 4 &&
+        buffer[0] === 0x1a &&
+        buffer[1] === 0x45 &&
+        buffer[2] === 0xdf &&
+        buffer[3] === 0xa3;
+
+      let ext = '';
+      if (contentType === 'video/webm' || hasWebmMagic) {
+        ext = 'webm';
+      } else if (contentType === 'video/quicktime' && hasMp4Magic) {
+        ext = 'mov';
+      } else if (hasMp4Magic || contentType === 'video/mp4') {
+        if (!hasMp4Magic && contentType !== 'video/mp4') {
+          return res.status(400).json({ error: 'Format vidéo non supporté (MP4, WebM ou MOV uniquement).' });
+        }
+        ext = 'mp4';
+      }
+
+      if (!ext) {
+        return res.status(400).json({ error: 'Format vidéo invalide (MP4, WebM ou MOV uniquement).' });
+      }
+
+      const uploadsDir = path.resolve(process.cwd(), 'public', 'uploads');
+      if (!fs.existsSync(uploadsDir)) {
+        fs.mkdirSync(uploadsDir, { recursive: true });
+      }
+      const filename = `vid_${Date.now()}_${crypto.randomBytes(6).toString('hex')}.${ext}`;
+      const fullPath = path.resolve(uploadsDir, filename);
+      if (!fullPath.startsWith(uploadsDir + path.sep)) {
+        return res.status(400).json({ error: 'Chemin de fichier invalide.' });
+      }
+      fs.writeFileSync(fullPath, buffer);
+      res.status(201).json({ url: `/uploads/${filename}` });
+    } catch {
+      res.status(500).json({ error: 'Erreur lors de l’enregistrement de la vidéo.' });
+    }
+  }
+);
 
 export default router;

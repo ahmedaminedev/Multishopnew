@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { api, setCustomerToken, setStaffToken } from './api.ts';
-import type { CartItem, StaffUser, StoreCustomer } from './types.ts';
+import type { CartItem, PublicStoreSettings, StaffUser, StoreCustomer } from './types.ts';
 
 export interface ToastMessage {
   id: string;
@@ -26,6 +26,9 @@ interface AppContextValue {
   setCustomerSession: (token: string | null, customer: StoreCustomer | null) => void;
   logoutCustomer: () => Promise<void>;
 
+  storeSettings: PublicStoreSettings | null;
+  refreshStoreSettings: () => Promise<void>;
+
   cartItems: CartItem[];
   cartTotal: number;
   cartCount: number;
@@ -48,6 +51,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [authChecked, setAuthChecked] = useState(false);
   const [staffUser, setStaffUser] = useState<StaffUser | null>(null);
   const [customer, setCustomer] = useState<StoreCustomer | null>(null);
+  const [storeSettings, setStoreSettings] = useState<PublicStoreSettings | null>(null);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [cartTotal, setCartTotal] = useState(0);
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
@@ -66,6 +70,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     },
     [dismissToast]
   );
+
+  const refreshStoreSettings = useCallback(async () => {
+    try {
+      const data = await api.public.get<{ settings?: PublicStoreSettings }>('/api/store/public/home');
+      if (data?.settings) {
+        setStoreSettings(data.settings);
+      }
+    } catch {
+      // Keep default branding if public settings fail transiently
+    }
+  }, []);
 
   const setStaffSession = useCallback((token: string | null, user: StaffUser | null) => {
     setStaffToken(token);
@@ -129,14 +144,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setWishlistIds([]);
   }, []);
 
-  // Hydrate HttpOnly cookie sessions on page load / F5 refresh
+  // Hydrate HttpOnly cookie sessions and public store branding on page load / F5 refresh
   useEffect(() => {
     let active = true;
     Promise.allSettled([
       api.staff.get<{ user: StaffUser }>('/api/auth/staff/me'),
       api.customer.get<{ customer: StoreCustomer }>('/api/auth/customer/me'),
+      api.public.get<{ settings?: PublicStoreSettings }>('/api/store/public/home'),
     ])
-      .then(([staffRes, custRes]) => {
+      .then(([staffRes, custRes, homeRes]) => {
         if (!active) return;
         if (staffRes.status === 'fulfilled' && staffRes.value?.user) {
           setStaffUser(staffRes.value.user);
@@ -145,6 +161,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           setCustomer(custRes.value.customer);
           refreshCart();
           refreshWishlist();
+        }
+        if (homeRes.status === 'fulfilled' && homeRes.value?.settings) {
+          setStoreSettings(homeRes.value.settings);
         }
       })
       .finally(() => {
@@ -196,6 +215,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         customer,
         setCustomerSession,
         logoutCustomer,
+        storeSettings,
+        refreshStoreSettings,
         cartItems,
         cartTotal,
         cartCount,

@@ -165,6 +165,7 @@ export function ClientDetailPage({ clientId }: { clientId: string }) {
   const { notify } = useApp();
   const [data, setData] = useState<any>(null);
   const [clientStatuses, setClientStatuses] = useState<string[]>(CLIENT_STATUSES);
+  const [previewImg, setPreviewImg] = useState('');
 
   const load = () => {
     api.staff.get(`/api/admin/clients/${clientId}`).then(setData).catch(() => {});
@@ -189,7 +190,7 @@ export function ClientDetailPage({ clientId }: { clientId: string }) {
           <span>Retour aux clients</span>
         </button>
         <button type="button" onClick={() => navigate(`/admin/interactions?clientId=${clientId}`)} className="px-4 py-2 rounded-xl bg-[#0F62FE] text-white text-xs font-semibold cursor-pointer">
-          + Nouvelle interaction
+          + Nouvelle négociation
         </button>
       </div>
 
@@ -220,20 +221,39 @@ export function ClientDetailPage({ clientId }: { clientId: string }) {
           ) : (
             <div className="divide-y divide-slate-100 text-xs">
               {data.interactions.map((it: any) => (
-                <div key={it.id} className="py-3 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-slate-900">
-                      {it.productId?.name || it.packId?.name} (×{it.quantity})
-                    </span>
-                    <StatusBadge label={it.status} />
+                <div key={it.id} className="py-3 flex items-start justify-between gap-3">
+                  <div className="space-y-1 flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-slate-900">
+                        {it.productId?.name || it.packId?.name} (×{it.quantity})
+                        {it.contactSource && <span className="font-normal text-slate-500"> · {it.contactSource}</span>}
+                      </span>
+                      <StatusBadge label={it.status} />
+                    </div>
+                    <p className="text-slate-600">
+                      Prix final proposé : <strong className="font-mono">{formatTnd(it.finalProposedUnitPrice)}</strong>
+                      {' · '}Min autorisé : <span className="font-mono">{formatTnd(it.minAllowedPriceAtTime)}</span>
+                      {it.superAdminExceptionApproved && <span className="ml-2 text-amber-700 font-semibold">(Exception Super Admin)</span>}
+                    </p>
+                    {it.notes && <p className="text-slate-500">{it.notes}</p>}
+                    {it.nextContactDate && (
+                      <p className="text-[11px] text-amber-700 font-medium">
+                        Relance prévue : {formatDateTime(it.nextContactDate)} (alerte {it.remindBeforeHours ?? 4}h avant)
+                      </p>
+                    )}
+                    <p className="text-[11px] text-slate-400">{it.collaboratorName} · {formatDateTime(it.date)}</p>
                   </div>
-                  <p className="text-slate-600">
-                    Prix final proposé : <strong className="font-mono">{formatTnd(it.finalProposedUnitPrice)}</strong>
-                    {' · '}Min autorisé : <span className="font-mono">{formatTnd(it.minAllowedPriceAtTime)}</span>
-                    {it.superAdminExceptionApproved && <span className="ml-2 text-amber-700 font-semibold">(Exception Super Admin)</span>}
-                  </p>
-                  {it.notes && <p className="text-slate-500">{it.notes}</p>}
-                  <p className="text-[11px] text-slate-400">{it.collaboratorName} · {formatDateTime(it.date)}</p>
+
+                  {it.discussionCapture && (
+                    <button
+                      type="button"
+                      onClick={() => setPreviewImg(it.discussionCapture)}
+                      className="w-12 h-12 rounded-lg border border-slate-200 overflow-hidden bg-slate-50 shrink-0 hover:border-[#0F62FE] cursor-pointer"
+                      title="Voir la capture de discussion"
+                    >
+                      <img src={it.discussionCapture} alt="Capture" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -275,6 +295,14 @@ export function ClientDetailPage({ clientId }: { clientId: string }) {
           </div>
         </div>
       </div>
+
+      <Modal open={Boolean(previewImg)} onClose={() => setPreviewImg('')} title="Capture de discussion" size="lg">
+        {previewImg && (
+          <div className="flex justify-center bg-slate-50 rounded-xl p-2">
+            <img src={previewImg} alt="Capture" referrerPolicy="no-referrer" className="max-h-[70vh] object-contain rounded-lg" />
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

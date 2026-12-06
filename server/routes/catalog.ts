@@ -16,8 +16,10 @@ import {
   escapeRegex,
   isValidObjectId,
   requireSuperAdmin,
+  sanitizeExternalUrl,
   sanitizeImageUrl,
   sanitizeInput,
+  sanitizeMediaUrl,
 } from '../security.ts';
 import {
   calculatePackPricing,
@@ -29,6 +31,13 @@ import {
 } from '../pricing.ts';
 import { logActivity } from '../services/activityService.ts';
 import { adjustProductStock, getPackMaxAvailable } from '../services/stockService.ts';
+import { getDbStatus } from '../db.ts';
+import {
+  exportMultishopnewsPayload,
+  getDatabaseCollectionStats,
+  seedMultishopnewsFromFile,
+  seedMultishopnewsFromPayload,
+} from '../services/seedService.ts';
 
 const router = Router();
 const requireStaff = createStaffMiddleware(User);
@@ -323,6 +332,8 @@ router.get('/products', async (req: AuthenticatedRequest, res) => {
     const categoryId = String(req.query.categoryId || '');
     const visibleInStore = req.query.visibleInStore;
     const stockFilter = String(req.query.stockFilter || '');
+    const dateFrom = String(req.query.dateFrom || '');
+    const dateTo = String(req.query.dateTo || '');
     const page = Math.max(1, Number(req.query.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
     const sortBy = String(req.query.sortBy || 'createdAt');
@@ -342,6 +353,16 @@ router.get('/products', async (req: AuthenticatedRequest, res) => {
     if (isValidObjectId(categoryId)) filter.categoryId = categoryId;
     if (visibleInStore === 'true') filter.visibleInStore = true;
     if (visibleInStore === 'false') filter.visibleInStore = false;
+
+    if (dateFrom || dateTo) {
+      filter.createdAt = {};
+      if (dateFrom) filter.createdAt.$gte = new Date(dateFrom);
+      if (dateTo) {
+        const end = new Date(dateTo);
+        end.setHours(23, 59, 59, 999);
+        filter.createdAt.$lte = end;
+      }
+    }
 
     if (stockFilter === 'low') {
       filter.$expr = { $lte: ['$stockAvailable', '$stockMinimum'] };
@@ -419,12 +440,33 @@ router.post('/products', async (req: AuthenticatedRequest, res) => {
 
     const initialStock = Math.max(0, Number(body.stockAvailable) || 0);
 
+    const cleanHighlights = Array.isArray(body.highlights)
+      ? body.highlights.map((h: any) => String(h || '').trim()).filter(Boolean)
+      : [];
+    const cleanFaqs = Array.isArray(body.faqs)
+      ? body.faqs
+          .map((f: any) => ({
+            question: String(f?.question || '').trim(),
+            answer: String(f?.answer || '').trim(),
+          }))
+          .filter((f: any) => f.question && f.answer)
+      : [];
+    const cleanSimilarIds = Array.isArray(body.similarProductIds)
+      ? Array.from(new Set(body.similarProductIds.filter((id: any) => isValidObjectId(String(id))).map(String)))
+      : [];
+
     const product = await Product.create({
       name,
       reference,
       sku: String(body.sku || ''),
       images: Array.isArray(body.images) ? body.images.map(sanitizeImageUrl).filter(Boolean) : [],
+      shortDescription: String(body.shortDescription || '').trim(),
       description: String(body.description || ''),
+      posterImage: sanitizeImageUrl(body.posterImage),
+      highlights: cleanHighlights,
+      videoUrl: sanitizeMediaUrl(body.videoUrl),
+      faqs: cleanFaqs,
+      similarProductIds: cleanSimilarIds,
       typeId: body.typeId,
       categoryId: body.categoryId,
       ageRangeId: isValidObjectId(body.ageRangeId) ? body.ageRangeId : null,
@@ -533,7 +575,30 @@ router.patch('/products/:id', async (req: AuthenticatedRequest, res) => {
     if (body.reference !== undefined) product.reference = String(body.reference).trim();
     if (body.sku !== undefined) product.sku = String(body.sku).trim();
     if (Array.isArray(body.images)) product.images = body.images.map(sanitizeImageUrl).filter(Boolean);
+    if (body.shortDescription !== undefined) product.shortDescription = String(body.shortDescription).trim();
     if (body.description !== undefined) product.description = String(body.description);
+    if (body.posterImage !== undefined) product.posterImage = sanitizeImageUrl(body.posterImage);
+    if (Array.isArray(body.highlights)) {
+      product.highlights = body.highlights.map((h: any) => String(h || '').trim()).filter(Boolean);
+    }
+    if (body.videoUrl !== undefined) product.videoUrl = sanitizeMediaUrl(body.videoUrl);
+    if (Array.isArray(body.faqs)) {
+      product.faqs = body.faqs
+        .map((f: any) => ({
+          question: String(f?.question || '').trim(),
+          answer: String(f?.answer || '').trim(),
+        }))
+        .filter((f: any) => f.question && f.answer) as any;
+    }
+    if (Array.isArray(body.similarProductIds)) {
+      product.similarProductIds = Array.from(
+        new Set(
+          body.similarProductIds
+            .map(String)
+            .filter((id: string) => id !== String(product._id) && isValidObjectId(id))
+        )
+      ) as any;
+    }
     if (isValidObjectId(body.typeId)) product.typeId = body.typeId;
     if (isValidObjectId(body.categoryId)) product.categoryId = body.categoryId;
     if (body.ageRangeId !== undefined) {
@@ -847,25 +912,23 @@ const DEFAULT_INTERACTION_STATUSES = [
 ];
 const DEFAULT_PAYMENT_STATUSES = ['Non payé', 'Partiellement payé', 'Payé', 'Autre'];
 
-function mergeUniqueStrings(defaults: string[], custom?: unknown): string[] {
-  const extras = Array.isArray(custom)
-    ? custom.map((s) => String(s || '').trim()).filter(Boolean)
-    : [];
-  return Array.from(new Set([...defaults, ...extras]));
-}
-
 function cleanStringArray(input: unknown): string[] {
   if (!Array.isArray(input)) return [];
   return Array.from(new Set(input.map((s) => String(s || '').trim()).filter(Boolean)));
 }
 
+function resolveOptionList(stored: unknown, fallback: string[]): string[] {
+  const cleaned = cleanStringArray(stored);
+  return cleaned.length > 0 ? cleaned : fallback;
+}
+
 router.get('/options', async (_req, res) => {
   const settings = await getOrCreateStoreSettings();
   res.json({
-    discoverySources: mergeUniqueStrings(DEFAULT_DISCOVERY_SOURCES, settings.customDiscoverySources),
-    clientStatuses: mergeUniqueStrings(DEFAULT_CLIENT_STATUSES, settings.customClientStatuses),
-    interactionStatuses: mergeUniqueStrings(DEFAULT_INTERACTION_STATUSES, settings.customInteractionStatuses),
-    paymentStatuses: mergeUniqueStrings(DEFAULT_PAYMENT_STATUSES, settings.customPaymentStatuses),
+    discoverySources: resolveOptionList(settings.customDiscoverySources, DEFAULT_DISCOVERY_SOURCES),
+    clientStatuses: resolveOptionList(settings.customClientStatuses, DEFAULT_CLIENT_STATUSES),
+    interactionStatuses: resolveOptionList(settings.customInteractionStatuses, DEFAULT_INTERACTION_STATUSES),
+    paymentStatuses: resolveOptionList(settings.customPaymentStatuses, DEFAULT_PAYMENT_STATUSES),
   });
 });
 
@@ -888,6 +951,26 @@ router.put('/settings', requireSuperAdmin, async (req: AuthenticatedRequest, res
       contactEmail: String(body.contactEmail || ''),
       contactAddress: String(body.contactAddress || ''),
     };
+
+    if (body.logoUrl !== undefined) {
+      setPayload.logoUrl = sanitizeImageUrl(body.logoUrl);
+    }
+    if (Array.isArray(body.heroSlides)) {
+      setPayload.heroSlides = body.heroSlides
+        .map((s: any) => ({
+          badge: String(s?.badge || '').trim(),
+          titleStart: String(s?.titleStart || '').trim(),
+          titleHighlight: String(s?.titleHighlight || '').trim(),
+          subtitle: String(s?.subtitle || '').trim(),
+          ctaLabel: String(s?.ctaLabel || 'Voir nos produits').trim(),
+          ctaTo:
+            typeof s?.ctaTo === 'string' && s.ctaTo.startsWith('/')
+              ? s.ctaTo
+              : sanitizeExternalUrl(s?.ctaTo) || '/produits',
+          image: sanitizeImageUrl(s?.image),
+        }))
+        .filter((s: any) => s.titleStart || s.titleHighlight || s.image);
+    }
 
     if (body.customDiscoverySources !== undefined) {
       setPayload.customDiscoverySources = cleanStringArray(body.customDiscoverySources);
@@ -922,6 +1005,103 @@ router.put('/settings', requireSuperAdmin, async (req: AuthenticatedRequest, res
     res.json({ settings: updated });
   } catch {
     res.status(500).json({ error: 'Erreur lors de la sauvegarde des paramètres.' });
+  }
+});
+
+// ================= DATABASE DIAGNOSTIC, SEED & JSON IMPORT/EXPORT (SUPER ADMIN) =================
+
+router.get('/database/status', requireSuperAdmin, async (_req, res) => {
+  try {
+    const { stats, totalDocuments } = await getDatabaseCollectionStats();
+    res.json({
+      db: getDbStatus(),
+      stats,
+      totalDocuments,
+    });
+  } catch {
+    res.status(500).json({ error: 'Impossible de lire le statut de la base multishopnews.' });
+  }
+});
+
+router.post('/database/import-seed', requireSuperAdmin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const result = await seedMultishopnewsFromFile({
+      force: true,
+      superAdminId: req.staffUser!.id,
+    });
+    if (!result.seeded) {
+      return res.status(404).json({ error: result.reason || 'Fichier multishopnews.json indisponible.' });
+    }
+
+    await logActivity({
+      actorType: 'staff',
+      actorId: req.staffUser!.id,
+      actorName: req.staffUser!.name,
+      actorRole: req.staffUser!.role,
+      action: 'Réinitialisation depuis multishopnews.json',
+      entityType: 'StoreSettings',
+      entityId: 'multishopnews',
+      entityLabel: 'Base multishopnews',
+      details: `${Object.values(result.counts).reduce((a, b) => a + b, 0)} document(s) importé(s)`,
+    });
+
+    const { stats, totalDocuments } = await getDatabaseCollectionStats();
+    res.json({
+      ok: true,
+      counts: result.counts,
+      db: getDbStatus(),
+      stats,
+      totalDocuments,
+    });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Erreur lors de l’import de multishopnews.json.' });
+  }
+});
+
+router.post('/database/import-json', requireSuperAdmin, async (req: AuthenticatedRequest, res) => {
+  try {
+    const rawPayload = req.body;
+    const result = await seedMultishopnewsFromPayload(rawPayload, {
+      superAdminId: req.staffUser!.id,
+    });
+
+    await logActivity({
+      actorType: 'staff',
+      actorId: req.staffUser!.id,
+      actorName: req.staffUser!.name,
+      actorRole: req.staffUser!.role,
+      action: 'Import JSON personnalisé dans multishopnews',
+      entityType: 'StoreSettings',
+      entityId: 'multishopnews',
+      entityLabel: 'Base multishopnews',
+      details: `${Object.values(result.counts).reduce((a, b) => a + b, 0)} document(s) importé(s)`,
+    });
+
+    const { stats, totalDocuments } = await getDatabaseCollectionStats();
+    res.json({
+      ok: true,
+      counts: result.counts,
+      db: getDbStatus(),
+      stats,
+      totalDocuments,
+    });
+  } catch (err: any) {
+    res.status(400).json({ error: err?.message || 'Fichier JSON invalide pour multishopnews.' });
+  }
+});
+
+router.get('/database/export', requireSuperAdmin, async (_req, res) => {
+  try {
+    const payload = await exportMultishopnewsPayload();
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="multishopnews-backup-${dateStamp}.json"`
+    );
+    res.send(JSON.stringify(payload, null, 2));
+  } catch {
+    res.status(500).json({ error: 'Erreur lors de l’export JSON de la base.' });
   }
 });
 

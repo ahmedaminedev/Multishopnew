@@ -12,11 +12,43 @@ const RouterContext = createContext<RouterContextValue>({
   navigate: () => {},
 });
 
+const ORDER_SOURCE_KEY = 'ms_order_source';
+
+function mapSourceParam(raw: string | null): string | null {
+  if (!raw) return null;
+  const v = raw.trim().toLowerCase();
+  if (!v) return null;
+  if (v.includes('facebook') || v === 'fb') return 'Facebook';
+  if (v.includes('tiktok') || v === 'tt') return 'TikTok';
+  if (v.includes('instagram') || v === 'ig' || v === 'insta') return 'Instagram';
+  if (v.includes('whatsapp') || v === 'wa') return 'WhatsApp';
+  if (v === 'site' || v === 'site web' || v === 'web') return 'Site Web';
+  return 'Autre';
+}
+
+export function getTrackedOrderSource(): string {
+  try {
+    return window.sessionStorage.getItem(ORDER_SOURCE_KEY) || 'Site Web';
+  } catch {
+    return 'Site Web';
+  }
+}
+
 export function RouterProvider({ children }: { children: React.ReactNode }) {
   const [locationState, setLocationState] = useState(() => ({
     path: window.location.pathname || '/',
     search: window.location.search || '',
   }));
+
+  useEffect(() => {
+    const params = new URLSearchParams(locationState.search);
+    const tracked = mapSourceParam(params.get('source') || params.get('utm_source'));
+    if (tracked) {
+      try {
+        window.sessionStorage.setItem(ORDER_SOURCE_KEY, tracked);
+      } catch {}
+    }
+  }, [locationState.search]);
 
   useEffect(() => {
     const onPopState = () => {

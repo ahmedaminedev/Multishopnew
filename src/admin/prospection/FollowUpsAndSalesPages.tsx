@@ -1,11 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { Bell, Handshake, Plus, ShoppingBag } from 'lucide-react';
+import { AlertTriangle, Bell, ChevronLeft, ChevronRight, Handshake, Plus, Search, ShoppingBag } from 'lucide-react';
 import { api } from '../../lib/api.ts';
 import { formatDate, formatDateTime, formatTnd } from '../../lib/format.ts';
 import { useRouter } from '../../lib/router.tsx';
 import { useApp } from '../../lib/appContext.tsx';
 import { Modal } from '../../components/ui/Modal.tsx';
 import { StatusBadge } from '../../components/ui/StatusBadge.tsx';
+
+function addDaysYmd(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
 
 export function FollowUpsPage() {
   const { navigate } = useRouter();
@@ -14,7 +21,14 @@ export function FollowUpsPage() {
   const [items, setItems] = useState<any[]>([]);
   const [clients, setClients] = useState<any[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
-  const [form, setForm] = useState({ clientId: '', scheduledDate: '', scheduledTime: '', reason: '', notes: '' });
+  const [form, setForm] = useState({
+    clientId: '',
+    scheduledDate: addDaysYmd(1),
+    scheduledTime: '09:00',
+    remindBeforeHours: '4',
+    reason: '',
+    notes: '',
+  });
 
   const load = () => {
     api.staff.get(`/api/admin/follow-ups?scope=${scope}`).then((res) => setItems(res.items || [])).catch(() => {});
@@ -31,10 +45,20 @@ export function FollowUpsPage() {
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await api.staff.post('/api/admin/follow-ups', form);
+      await api.staff.post('/api/admin/follow-ups', {
+        ...form,
+        remindBeforeHours: Number(form.remindBeforeHours) || 0,
+      });
       notify('success', 'Follow-up planifié.');
       setModalOpen(false);
-      setForm({ clientId: '', scheduledDate: '', scheduledTime: '', reason: '', notes: '' });
+      setForm({
+        clientId: '',
+        scheduledDate: addDaysYmd(1),
+        scheduledTime: '09:00',
+        remindBeforeHours: '4',
+        reason: '',
+        notes: '',
+      });
       load();
     } catch (err: any) {
       notify('error', err?.message || 'Erreur.');
@@ -46,12 +70,27 @@ export function FollowUpsPage() {
     load();
   };
 
+  const getReminderAlertState = (f: any) => {
+    if (!['À faire', 'En cours'].includes(f.status) || !f.scheduledDate) return null;
+    const due = new Date(f.scheduledDate);
+    if (f.scheduledTime && /^\d{1,2}:\d{2}$/.test(f.scheduledTime)) {
+      const [h, m] = f.scheduledTime.split(':').map(Number);
+      due.setHours(h, m, 0, 0);
+    }
+    const nowMs = Date.now();
+    const remindHours = Math.max(0, Number(f.remindBeforeHours ?? 4));
+    const alertMs = due.getTime() - remindHours * 3600_000;
+    if (nowMs > due.getTime()) return { type: 'overdue', label: 'En retard' };
+    if (nowMs >= alertMs) return { type: 'soon', label: `Rappel actif (${remindHours}h avant)` };
+    return null;
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">Follow-ups & Rappels</h1>
-          <p className="text-sm text-slate-500">Planifiez et suivez vos relances clients sans jamais perdre le fil.</p>
+          <h1 className="text-2xl font-extrabold text-slate-900">Follow-ups & Rappels Clients</h1>
+          <p className="text-sm text-slate-500">Planifiez et suivez vos relances prospects avec alerte anticipée.</p>
         </div>
         <button type="button" onClick={() => setModalOpen(true)} className="px-4 py-2 rounded-xl bg-[#0F62FE] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
           <Plus className="w-4 h-4" />
@@ -100,47 +139,66 @@ export function FollowUpsPage() {
                 </td>
               </tr>
             ) : (
-              items.map((f) => (
-                <tr key={f.id} className="hover:bg-slate-50">
-                  <td className="py-3 px-4 font-mono">{formatDate(f.scheduledDate)} {f.scheduledTime}</td>
-                  <td className="py-3 px-3">
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/admin/clients/${f.clientId?._id}`)}
-                      className="font-bold text-slate-900 hover:text-[#0F62FE] cursor-pointer"
-                    >
-                      {f.clientId?.name}
-                    </button>
-                    <p className="text-[11px] font-mono text-slate-400">{f.clientId?.phone}</p>
-                  </td>
-                  <td className="py-3 px-3 text-slate-700">{f.reason}</td>
-                  <td className="py-3 px-3 text-slate-600">{f.assignedToName}</td>
-                  <td className="py-3 px-3">
-                    <select
-                      value={f.status}
-                      onChange={(e) => updateStatus(f.id, e.target.value)}
-                      className="px-2 py-1 text-xs border border-slate-200 rounded-lg bg-white"
-                    >
-                      {['À faire', 'En cours', 'Terminé', 'Annulé'].map((s) => <option key={s} value={s}>{s}</option>)}
-                    </select>
-                  </td>
-                  <td className="py-3 px-4 text-right">
-                    <button
-                      type="button"
-                      onClick={() => navigate(`/admin/interactions?clientId=${f.clientId?._id}`)}
-                      className="text-[#0F62FE] font-semibold hover:underline cursor-pointer"
-                    >
-                      Relancer →
-                    </button>
-                  </td>
-                </tr>
-              ))
+              items.map((f) => {
+                const alertState = getReminderAlertState(f);
+                return (
+                  <tr key={f.id} className="hover:bg-slate-50">
+                    <td className="py-3 px-4">
+                      <p className="font-mono text-slate-800">{formatDate(f.scheduledDate)} {f.scheduledTime}</p>
+                      {alertState && (
+                        <p className={`text-[11px] font-semibold mt-0.5 ${alertState.type === 'overdue' ? 'text-red-600' : 'text-amber-700'}`}>
+                          {alertState.label}
+                        </p>
+                      )}
+                    </td>
+                    <td className="py-3 px-3">
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/admin/clients/${f.clientId?._id}`)}
+                        className="font-bold text-slate-900 hover:text-[#0F62FE] cursor-pointer"
+                      >
+                        {f.clientId?.name}
+                      </button>
+                      <p className="text-[11px] font-mono text-slate-400">{f.clientId?.phone}</p>
+                    </td>
+                    <td className="py-3 px-3 text-slate-700">{f.reason}</td>
+                    <td className="py-3 px-3 text-slate-600">{f.assignedToName}</td>
+                    <td className="py-3 px-3">
+                      <select
+                        value={f.status}
+                        onChange={(e) => updateStatus(f.id, e.target.value)}
+                        className="px-2 py-1 text-xs border border-slate-200 rounded-lg bg-white"
+                      >
+                        {['À faire', 'En cours', 'Terminé', 'Annulé'].map((s) => <option key={s} value={s}>{s}</option>)}
+                      </select>
+                    </td>
+                    <td className="py-3 px-4 text-right space-x-3 whitespace-nowrap">
+                      {['À faire', 'En cours'].includes(f.status) && (
+                        <button
+                          type="button"
+                          onClick={() => updateStatus(f.id, 'Terminé')}
+                          className="text-emerald-700 font-semibold hover:underline cursor-pointer"
+                        >
+                          Terminer
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/admin/interactions?clientId=${f.clientId?._id}`)}
+                        className="text-[#0F62FE] font-semibold hover:underline cursor-pointer"
+                      >
+                        Relancer →
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
       </div>
 
-      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Planifier un follow-up">
+      <Modal open={modalOpen} onClose={() => setModalOpen(false)} title="Planifier un follow-up client">
         <form onSubmit={handleCreate} className="space-y-3">
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Client *</label>
@@ -149,19 +207,49 @@ export function FollowUpsPage() {
               {clients.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.phone})</option>)}
             </select>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <span className="text-xs font-medium text-slate-600">Délai rapide</span>
+            <div className="flex flex-wrap gap-1.5 text-xs">
+              {[
+                { label: 'Demain', days: 1 },
+                { label: '+2 jours', days: 2 },
+                { label: '+3 jours', days: 3 },
+                { label: '+1 sem.', days: 7 },
+              ].map((d) => (
+                <button
+                  key={d.days}
+                  type="button"
+                  onClick={() => setForm({ ...form, scheduledDate: addDaysYmd(d.days) })}
+                  className="px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:border-[#0F62FE] text-slate-700 font-medium cursor-pointer"
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">Date prévue *</label>
               <input type="date" required value={form.scheduledDate} onChange={(e) => setForm({ ...form, scheduledDate: e.target.value })} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Heure (optionnel)</label>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Heure prévue</label>
               <input type="time" value={form.scheduledTime} onChange={(e) => setForm({ ...form, scheduledTime: e.target.value })} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">M’alerter avant</label>
+              <select value={form.remindBeforeHours} onChange={(e) => setForm({ ...form, remindBeforeHours: e.target.value })} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white">
+                <option value="0">À l’heure</option>
+                <option value="1">1h avant</option>
+                <option value="2">2h avant</option>
+                <option value="4">4h avant</option>
+                <option value="24">24h avant</option>
+              </select>
             </div>
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Motif *</label>
-            <input type="text" required value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
+            <input type="text" required value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} placeholder="Ex: Rappeler pour validation devis" className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl" />
           </div>
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold">Annuler</button>
@@ -176,13 +264,44 @@ export function FollowUpsPage() {
 export function SalesPage() {
   const { notify } = useApp();
   const [items, setItems] = useState<any[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [q, setQ] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
+  const [sortOption, setSortOption] = useState('saleDate:desc');
+  const [loading, setLoading] = useState(true);
 
-  const load = () => {
-    api.staff.get('/api/admin/sales').then((res) => setItems(res.items || [])).catch(() => {});
+  const load = async () => {
+    setLoading(true);
+    try {
+      const [sortBy, sortDir] = sortOption.split(':');
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: '20',
+        sortBy: sortBy || 'saleDate',
+        sortDir: sortDir || 'desc',
+      });
+      if (q.trim()) params.set('q', q.trim());
+      if (statusFilter) params.set('status', statusFilter);
+      if (dateFrom) params.set('dateFrom', dateFrom);
+      if (dateTo) params.set('dateTo', dateTo);
+      const res = await api.staff.get(`/api/admin/sales?${params.toString()}`);
+      setItems(res.items || []);
+      setTotal(res.total || 0);
+      setTotalPages(res.totalPages || 1);
+    } catch {
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
   };
+
   useEffect(() => {
     load();
-  }, []);
+  }, [page, q, statusFilter, dateFrom, dateTo, sortOption]);
 
   const changeStatus = async (id: string, status: string) => {
     try {
@@ -198,58 +317,152 @@ export function SalesPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-extrabold text-slate-900">Ventes confirmées (Prospection)</h1>
-        <p className="text-sm text-slate-500">Gestion des ventes directes avec réservation et déduction atomique sans doublon.</p>
+        <p className="text-sm text-slate-500">
+          Gestion des ventes directes avec réservation et déduction atomique sans doublon ({total} vente(s)).
+        </p>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setPage(1);
+            }}
+            placeholder="N° vente, client, produit..."
+            className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-xl"
+          />
+        </div>
+        <select
+          value={statusFilter}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
+          className="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
+        >
+          <option value="">Tous les statuts</option>
+          {['En attente', 'Confirmée', 'En préparation', 'Livrée', 'Annulée'].map((st) => (
+            <option key={st} value={st}>{st}</option>
+          ))}
+        </select>
+        <input
+          type="date"
+          value={dateFrom}
+          onChange={(e) => {
+            setDateFrom(e.target.value);
+            setPage(1);
+          }}
+          title="Date de début"
+          className="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
+        />
+        <input
+          type="date"
+          value={dateTo}
+          onChange={(e) => {
+            setDateTo(e.target.value);
+            setPage(1);
+          }}
+          title="Date de fin"
+          className="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
+        />
+        <select
+          value={sortOption}
+          onChange={(e) => {
+            setSortOption(e.target.value);
+            setPage(1);
+          }}
+          className="px-3 py-2 text-xs border border-slate-200 rounded-xl bg-white"
+        >
+          <option value="saleDate:desc">Plus récentes</option>
+          <option value="saleDate:asc">Plus anciennes</option>
+          <option value="totalPrice:desc">Montant décroissant</option>
+          <option value="totalPrice:asc">Montant croissant</option>
+        </select>
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-        <table className="w-full text-left border-collapse text-xs">
-          <thead>
-            <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
-              <th className="py-3 px-4">N° Vente</th>
-              <th className="py-3 px-3">Client</th>
-              <th className="py-3 px-3">Produit / Pack</th>
-              <th className="py-3 px-3 text-right">Qté</th>
-              <th className="py-3 px-3 text-right">Total</th>
-              <th className="py-3 px-3">Stock</th>
-              <th className="py-3 px-4">Statut</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {items.length === 0 ? (
-              <tr>
-                <td colSpan={7} className="py-12 text-center text-slate-500">
-                  <Handshake className="w-8 h-8 text-slate-300 mx-auto mb-2" />
-                  Aucune vente confirmée.
-                </td>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                <th className="py-3 px-4">N° Vente</th>
+                <th className="py-3 px-3">Client</th>
+                <th className="py-3 px-3">Produit / Pack</th>
+                <th className="py-3 px-3 text-right">Qté</th>
+                <th className="py-3 px-3 text-right">Total</th>
+                <th className="py-3 px-3">Stock</th>
+                <th className="py-3 px-4">Statut</th>
               </tr>
-            ) : (
-              items.map((s) => (
-                <tr key={s.id} className="hover:bg-slate-50">
-                  <td className="py-3 px-4 font-mono font-bold text-slate-900">
-                    {s.saleNumber}
-                    <span className="block text-[10px] font-normal text-slate-400">{formatDateTime(s.saleDate)}</span>
-                  </td>
-                  <td className="py-3 px-3 font-semibold text-slate-900">{s.clientId?.name}</td>
-                  <td className="py-3 px-3 text-slate-700">{s.productId?.name || s.packId?.name}</td>
-                  <td className="py-3 px-3 text-right font-mono">{s.quantity}</td>
-                  <td className="py-3 px-3 text-right font-mono font-bold tabular-nums">{formatTnd(s.totalPrice)}</td>
-                  <td className="py-3 px-3 text-slate-500">{s.stockState}</td>
-                  <td className="py-3 px-4">
-                    <select
-                      value={s.status}
-                      onChange={(e) => changeStatus(s.id, e.target.value)}
-                      className="px-2 py-1 text-xs border border-slate-200 rounded-lg bg-white"
-                    >
-                      {['En attente', 'Confirmée', 'En préparation', 'Livrée', 'Annulée'].map((st) => (
-                        <option key={st} value={st}>{st}</option>
-                      ))}
-                    </select>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="py-10 text-center text-slate-400">Chargement...</td>
+                </tr>
+              ) : items.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-12 text-center text-slate-500">
+                    <Handshake className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                    Aucune vente trouvée.
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : (
+                items.map((s) => (
+                  <tr key={s.id} className="hover:bg-slate-50">
+                    <td className="py-3 px-4 font-mono font-bold text-slate-900">
+                      {s.saleNumber}
+                      <span className="block text-[10px] font-normal text-slate-400">{formatDateTime(s.saleDate)}</span>
+                    </td>
+                    <td className="py-3 px-3 font-semibold text-slate-900">{s.clientId?.name}</td>
+                    <td className="py-3 px-3 text-slate-700">{s.productId?.name || s.packId?.name}</td>
+                    <td className="py-3 px-3 text-right font-mono">{s.quantity}</td>
+                    <td className="py-3 px-3 text-right font-mono font-bold tabular-nums">{formatTnd(s.totalPrice)}</td>
+                    <td className="py-3 px-3 text-slate-500">{s.stockState}</td>
+                    <td className="py-3 px-4">
+                      <select
+                        value={s.status}
+                        onChange={(e) => changeStatus(s.id, e.target.value)}
+                        className="px-2 py-1 text-xs border border-slate-200 rounded-lg bg-white"
+                      >
+                        {['En attente', 'Confirmée', 'En préparation', 'Livrée', 'Annulée'].map((st) => (
+                          <option key={st} value={st}>{st}</option>
+                        ))}
+                      </select>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {totalPages > 1 && (
+          <div className="px-4 py-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+            <span>Page {page} sur {totalPages} ({total} ventes)</span>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="p-1.5 rounded-lg border border-slate-200 disabled:opacity-40 cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -353,7 +566,9 @@ export function StoreOrdersAdminPage() {
     try {
       await api.staff.post(`/api/store/admin/orders/${firstId}/mark-reviewed`, {});
       notify('success', 'Vérification enregistrée.');
-      setAlertGroup(null);
+      const refreshed = await api.staff.get('/api/store/admin/orders');
+      const nextUnreviewed = (refreshed.activeDuplicateGroups || []).find((g: any) => g.hasUnreviewed);
+      setAlertGroup(nextUnreviewed || null);
       load();
     } catch (err: any) {
       notify('error', err?.message || 'Erreur.');
@@ -424,14 +639,42 @@ export function StoreOrdersAdminPage() {
         </button>
       </div>
 
+      {/* Quick step-by-step workflow tabs */}
+      <div className="flex flex-wrap items-center gap-2">
+        {[
+          { value: '', label: 'Toutes les commandes' },
+          { value: 'En cours', label: '1. En cours (à appeler)' },
+          { value: 'Confirmée (par tél)', label: '2. Confirmée (par tél)' },
+          { value: 'Livrée au client', label: '3. Livrée au client' },
+          { value: 'Retour', label: 'Retours' },
+          { value: 'Annulée', label: 'Annulées' },
+        ].map((tab) => (
+          <button
+            key={tab.value || 'all'}
+            type="button"
+            onClick={() => setStatusFilter(tab.value)}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer transition-colors ${
+              statusFilter === tab.value
+                ? 'bg-slate-900 text-white border-slate-900'
+                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
       {/* Alert Banner when same customer has multiple / duplicate ongoing orders */}
       {activeDuplicateGroups.length > 0 && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="text-xs text-amber-950">
-            <strong className="font-bold">
-              Alerte vérification ({activeDuplicateGroups.length} client{activeDuplicateGroups.length > 1 ? 's' : ''}) :
-            </strong>{' '}
-            Un même client possède plusieurs commandes en cours ou une commande identique (même produit ou plusieurs sources).
+          <div className="flex items-start gap-2.5 text-xs text-amber-950">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div>
+              <strong className="font-bold">
+                Alerte vérification ({activeDuplicateGroups.length} client{activeDuplicateGroups.length > 1 ? 's' : ''}) :
+              </strong>{' '}
+              Un même client possède plusieurs commandes en cours ou une commande identique (même produit ou plusieurs sources).
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -458,13 +701,16 @@ export function StoreOrdersAdminPage() {
 
       {/* Simple Filters Bar */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Rechercher N°, nom client, téléphone..."
-          className="px-3 py-2 text-xs border border-slate-200 rounded-xl"
-        />
+        <div className="relative">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Rechercher N°, nom client, téléphone..."
+            className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-xl"
+          />
+        </div>
         <select
           value={sourceFilter}
           onChange={(e) => setSourceFilter(e.target.value)}
@@ -670,10 +916,19 @@ export function StoreOrdersAdminPage() {
                     <p className="text-[11px] text-slate-400">{formatDateTime(ord.createdAt)}</p>
                   </div>
 
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono font-bold text-slate-900 tabular-nums">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-bold text-slate-900 tabular-nums mr-1">
                       {formatTnd(ord.totalAmount)}
                     </span>
+                    {ord.status === 'En cours' && (
+                      <button
+                        type="button"
+                        onClick={() => updateWorkflow(ord.id, { status: 'Confirmée (par tél)' })}
+                        className="px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold cursor-pointer"
+                      >
+                        Confirmer (tél)
+                      </button>
+                    )}
                     {ord.status !== 'Annulée' && (
                       <button
                         type="button"

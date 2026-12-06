@@ -130,6 +130,18 @@ const SupplierSchema = new Schema(
     interactions: [
       {
         date: { type: Date, default: Date.now },
+        futureProductId: { type: Schema.Types.ObjectId, ref: 'FutureProduct', default: null },
+        contactSource: { type: String, default: 'Téléphone', trim: true },
+        proposedUnitPrice: { type: Number, default: null },
+        outcome: {
+          type: String,
+          enum: ['En attente de retour', 'Validée', 'Refusée', 'Info'],
+          default: 'Info',
+        },
+        followUpDate: { type: Date, default: null },
+        remindBeforeHours: { type: Number, default: 4, min: 0 },
+        followUpDone: { type: Boolean, default: false },
+        discussionCapture: { type: String, default: '' },
         note: { type: String, required: true },
         userId: { type: Schema.Types.ObjectId, ref: 'User' },
         userName: { type: String, default: '' },
@@ -186,7 +198,10 @@ const FutureProductSchema = new Schema(
   },
   { timestamps: true }
 );
-FutureProductSchema.index({ convertedProductId: 1 }, { unique: true, sparse: true });
+FutureProductSchema.index(
+  { convertedProductId: 1 },
+  { unique: true, partialFilterExpression: { convertedProductId: { $type: 'objectId' } } }
+);
 
 const SupplierOfferSchema = new Schema(
   {
@@ -211,6 +226,7 @@ const SupplierOfferSchema = new Schema(
     },
     paymentTerms: { type: String, default: '' },
     estimatedLeadDays: { type: Number, default: null },
+    discussionCapture: { type: String, default: '' },
     notes: { type: String, default: '' },
     priceHistory: [
       {
@@ -268,7 +284,18 @@ const ProductSchema = new Schema(
     reference: { type: String, required: true, unique: true, trim: true },
     sku: { type: String, default: '', trim: true },
     images: [{ type: String }],
+    shortDescription: { type: String, default: '' },
     description: { type: String, default: '' },
+    posterImage: { type: String, default: '' },
+    highlights: [{ type: String }],
+    videoUrl: { type: String, default: '' },
+    faqs: [
+      {
+        question: { type: String, required: true, trim: true },
+        answer: { type: String, required: true, trim: true },
+      },
+    ],
+    similarProductIds: [{ type: Schema.Types.ObjectId, ref: 'Product' }],
     typeId: { type: Schema.Types.ObjectId, ref: 'ProductType', required: true },
     categoryId: { type: Schema.Types.ObjectId, ref: 'Category', required: true },
     ageRangeId: { type: Schema.Types.ObjectId, ref: 'AgeRange', default: null },
@@ -406,8 +433,11 @@ const InteractionSchema = new Schema(
       default: 'Première prise de contact',
       trim: true,
     },
+    contactSource: { type: String, default: 'Facebook', trim: true },
+    discussionCapture: { type: String, default: '' },
     notes: { type: String, default: '' },
     nextContactDate: { type: Date, default: null },
+    remindBeforeHours: { type: Number, default: 4, min: 0 },
     collaboratorId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     collaboratorName: { type: String, required: true },
     convertedSaleId: { type: Schema.Types.ObjectId, ref: 'Sale', default: null },
@@ -435,6 +465,8 @@ const FollowUpSchema = new Schema(
       enum: ['À faire', 'En cours', 'Terminé', 'Annulé'],
       default: 'À faire',
     },
+    remindBeforeHours: { type: Number, default: 4, min: 0 },
+    discussionCapture: { type: String, default: '' },
     assignedTo: { type: Schema.Types.ObjectId, ref: 'User', required: true },
     assignedToName: { type: String, default: '' },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
@@ -558,6 +590,18 @@ const StoreSettingsSchema = new Schema(
   {
     singletonKey: { type: String, default: 'default', unique: true },
     storeName: { type: String, default: 'MultiShop' },
+    logoUrl: { type: String, default: '' },
+    heroSlides: [
+      {
+        badge: { type: String, default: '' },
+        titleStart: { type: String, default: '' },
+        titleHighlight: { type: String, default: '' },
+        subtitle: { type: String, default: '' },
+        ctaLabel: { type: String, default: 'Voir nos produits' },
+        ctaTo: { type: String, default: '/produits' },
+        image: { type: String, default: '' },
+      },
+    ],
     currency: { type: String, default: 'DT' },
     allowNegativeStock: { type: Boolean, default: false },
     allowCollaboratorViewCost: { type: Boolean, default: true },

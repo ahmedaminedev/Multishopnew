@@ -6,7 +6,7 @@ import { useRouter } from '../../lib/router.tsx';
 import { useApp } from '../../lib/appContext.tsx';
 import { Modal } from '../../components/ui/Modal.tsx';
 import { StatusBadge } from '../../components/ui/StatusBadge.tsx';
-import { ImageInput } from '../../components/ui/ImageInput.tsx';
+import { ImageInput, MultiImageInput, MultiVideoInput } from '../../components/ui/ImageInput.tsx';
 
 const FP_STATUSES = [
   'Nouveau',
@@ -56,8 +56,8 @@ export function FutureProductsPage() {
   const [form, setForm] = useState({
     name: '',
     mainImage: '',
-    extraImagesText: '',
-    videosText: '',
+    extraImages: [] as string[],
+    videos: [] as string[],
     discoverySource: 'Facebook',
     sourceUrl: '',
     sourcePublisher: '',
@@ -132,23 +132,14 @@ export function FutureProductsPage() {
     e.preventDefault();
     setSaving(true);
     try {
-      const parseUrls = (raw: string) =>
-        raw
-          .split(/[\n,]+/)
-          .map((s) => s.trim())
-          .filter(Boolean);
-      const res = await api.staff.post('/api/admin/future-products', {
-        ...form,
-        extraImages: parseUrls(form.extraImagesText),
-        videos: parseUrls(form.videosText),
-      });
+      const res = await api.staff.post('/api/admin/future-products', form);
       notify('success', 'Future Product enregistré.');
       setCreateOpen(false);
       setForm({
         name: '',
         mainImage: '',
-        extraImagesText: '',
-        videosText: '',
+        extraImages: [],
+        videos: [],
         discoverySource: discoverySources[0] || 'Facebook',
         sourceUrl: '',
         sourcePublisher: '',
@@ -527,23 +518,17 @@ export function FutureProductsPage() {
                 </select>
               </div>
               <div className="sm:col-span-3">
-                <label className="block text-xs font-medium text-slate-600 mb-1">Liens vidéos (TikTok, Reels, YouTube — 1 URL par ligne ou virgule)</label>
-                <input
-                  type="text"
-                  value={form.videosText}
-                  onChange={(e) => setForm({ ...form, videosText: e.target.value })}
-                  placeholder="https://tiktok.com/... , https://instagram.com/reel/..."
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
+                <MultiVideoInput
+                  label="Vidéos / Reels (importer MP4/WebM ou ajouter une URL)"
+                  values={form.videos}
+                  onChange={(urls) => setForm({ ...form, videos: urls })}
                 />
               </div>
               <div className="sm:col-span-3">
-                <label className="block text-xs font-medium text-slate-600 mb-1">Images supplémentaires (URLs séparées par virgule)</label>
-                <input
-                  type="text"
-                  value={form.extraImagesText}
-                  onChange={(e) => setForm({ ...form, extraImagesText: e.target.value })}
-                  placeholder="https://... , https://..."
-                  className="w-full px-3 py-2 text-xs border border-slate-200 rounded-xl"
+                <MultiImageInput
+                  label="Images supplémentaires (importer ou URL)"
+                  values={form.extraImages}
+                  onChange={(urls) => setForm({ ...form, extraImages: urls })}
                 />
               </div>
               <div className="sm:col-span-3">

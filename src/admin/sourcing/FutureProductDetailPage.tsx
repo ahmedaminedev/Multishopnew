@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRightLeft, ExternalLink, History, Plus, ShoppingCart, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRightLeft, ExternalLink, History, Pencil, Plus, ShoppingCart, Sparkles } from 'lucide-react';
 import { api } from '../../lib/api.ts';
 import { formatDateTime, formatTnd } from '../../lib/format.ts';
 import { useRouter } from '../../lib/router.tsx';
 import { useApp } from '../../lib/appContext.tsx';
 import { Modal } from '../../components/ui/Modal.tsx';
 import { StatusBadge } from '../../components/ui/StatusBadge.tsx';
+import { ImageInput, MultiImageInput, MultiVideoInput } from '../../components/ui/ImageInput.tsx';
 
 const FP_STATUSES = [
   'Nouveau',
@@ -46,6 +47,7 @@ export function FutureProductDetailPage({ fpId }: { fpId: string }) {
     paymentTerms: '',
     estimatedLeadDays: '',
     status: 'Active',
+    discussionCapture: '',
     notes: '',
     priceChangeNote: '',
     tierPricing: [] as Array<{ minQty: string; unitPrice: string }>,
@@ -85,6 +87,32 @@ export function FutureProductDetailPage({ fpId }: { fpId: string }) {
     notes: '',
   });
 
+  const [discoverySources, setDiscoverySources] = useState<string[]>([
+    'Facebook',
+    'TikTok',
+    'Instagram',
+    'Site Web',
+    'WhatsApp',
+    'Grossiste',
+    'Autre',
+  ]);
+  const [editModal, setEditModal] = useState(false);
+  const [editForm, setEditForm] = useState({
+    name: '',
+    mainImage: '',
+    extraImages: [] as string[],
+    videos: [] as string[],
+    discoverySource: 'Facebook',
+    sourceUrl: '',
+    sourcePublisher: '',
+    priority: 'Normale',
+    typeId: '',
+    categoryId: '',
+    ageRangeId: '',
+    description: '',
+    notes: '',
+  });
+
   const loadDetail = async () => {
     setLoading(true);
     try {
@@ -105,6 +133,9 @@ export function FutureProductDetailPage({ fpId }: { fpId: string }) {
       setAgeRanges(a.items || []);
       if (Array.isArray(opt?.paymentStatuses) && opt.paymentStatuses.length > 0) {
         setPaymentStatuses(opt.paymentStatuses);
+      }
+      if (Array.isArray(opt?.discoverySources) && opt.discoverySources.length > 0) {
+        setDiscoverySources(opt.discoverySources);
       }
     } catch (err: any) {
       notify('error', err?.message || 'Erreur de chargement.');
@@ -139,6 +170,7 @@ export function FutureProductDetailPage({ fpId }: { fpId: string }) {
       paymentTerms: '',
       estimatedLeadDays: '',
       status: 'Active',
+      discussionCapture: '',
       notes: '',
       priceChangeNote: '',
       tierPricing: [],
@@ -158,6 +190,7 @@ export function FutureProductDetailPage({ fpId }: { fpId: string }) {
       paymentTerms: offer.paymentTerms || '',
       estimatedLeadDays: offer.estimatedLeadDays ? String(offer.estimatedLeadDays) : '',
       status: offer.status || 'Active',
+      discussionCapture: offer.discussionCapture || '',
       notes: offer.notes || '',
       priceChangeNote: '',
       tierPricing: Array.isArray(offer.tierPricing)
@@ -265,8 +298,50 @@ export function FutureProductDetailPage({ fpId }: { fpId: string }) {
   if (loading) return <div className="py-10 text-sm text-slate-500">Chargement...</div>;
   if (!fp) return <div className="py-10 text-center text-sm text-red-600">Future Product introuvable.</div>;
 
+  const openEditFp = () => {
+    setEditForm({
+      name: fp.name || '',
+      mainImage: fp.mainImage || '',
+      extraImages: Array.isArray(fp.extraImages) ? fp.extraImages : [],
+      videos: Array.isArray(fp.videos) ? fp.videos : [],
+      discoverySource: fp.discoverySource || 'Facebook',
+      sourceUrl: fp.sourceUrl || '',
+      sourcePublisher: fp.sourcePublisher || '',
+      priority: fp.priority || 'Normale',
+      typeId: fp.typeId?._id || fp.typeId || '',
+      categoryId: fp.categoryId?._id || fp.categoryId || '',
+      ageRangeId: fp.ageRangeId?._id || fp.ageRangeId || '',
+      description: fp.description || '',
+      notes: fp.notes || '',
+    });
+    setEditModal(true);
+  };
+
+  const submitEditFp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await updateFpField({
+      name: editForm.name,
+      mainImage: editForm.mainImage,
+      extraImages: editForm.extraImages,
+      videos: editForm.videos,
+      discoverySource: editForm.discoverySource,
+      sourceUrl: editForm.sourceUrl,
+      sourcePublisher: editForm.sourcePublisher,
+      priority: editForm.priority,
+      typeId: editForm.typeId || null,
+      categoryId: editForm.categoryId || null,
+      ageRangeId: editForm.ageRangeId || null,
+      description: editForm.description,
+      notes: editForm.notes,
+    });
+    setEditModal(false);
+  };
+
   const filteredConvertCats = convertForm.typeId
     ? categories.filter((c) => (c.typeId?._id || c.typeId) === convertForm.typeId)
+    : categories;
+  const filteredEditCats = editForm.typeId
+    ? categories.filter((c) => (c.typeId?._id || c.typeId) === editForm.typeId)
     : categories;
 
   return (
@@ -282,6 +357,14 @@ export function FutureProductDetailPage({ fpId }: { fpId: string }) {
         </button>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={openEditFp}
+            className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Pencil className="w-3.5 h-3.5" />
+            <span>Modifier la fiche</span>
+          </button>
           {fp.convertedProductId ? (
             <button
               type="button"
@@ -426,6 +509,16 @@ export function FutureProductDetailPage({ fpId }: { fpId: string }) {
                     <td className="py-3 px-3">
                       <p className="font-bold text-slate-900">{o.supplierId?.name}</p>
                       <p className="text-[11px] text-slate-500">{o.paymentTerms || o.supplierId?.phone || '—'}</p>
+                      {o.discussionCapture && (
+                        <a
+                          href={o.discussionCapture}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-[10px] text-[#0F62FE] hover:underline mt-0.5 mr-2"
+                        >
+                          Capture devis ↗
+                        </a>
+                      )}
                       {o.priceHistory?.length > 1 && (
                         <span className="inline-flex items-center gap-1 text-[10px] text-blue-600 mt-0.5">
                           <History className="w-3 h-3" /> {o.priceHistory.length} révisions prix
@@ -700,6 +793,13 @@ export function FutureProductDetailPage({ fpId }: { fpId: string }) {
               ))}
             </div>
           )}
+          <ImageInput
+            label="Capture discussion / devis fournisseur (optionnel)"
+            value={offerForm.discussionCapture}
+            onChange={(url) => setOfferForm({ ...offerForm, discussionCapture: url })}
+            placeholder="Coller un lien ou téléverser une capture"
+          />
+
           <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
             <button type="button" onClick={() => setOfferModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold">Annuler</button>
             <button type="submit" className="px-5 py-2 rounded-xl bg-[#0F62FE] text-white text-xs font-semibold">Enregistrer l’offre</button>
@@ -835,6 +935,147 @@ export function FutureProductDetailPage({ fpId }: { fpId: string }) {
           <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
             <button type="button" onClick={() => setConvertModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold">Annuler</button>
             <button type="submit" className="px-5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold">Confirmer la conversion</button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Edit Future Product Modal */}
+      <Modal
+        open={editModal}
+        onClose={() => setEditModal(false)}
+        title="Modifier la fiche Future Product"
+        size="xl"
+      >
+        <form onSubmit={submitEditFp} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Nom du produit *</label>
+              <input
+                type="text"
+                required
+                value={editForm.name}
+                onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Source de découverte</label>
+              <select
+                value={editForm.discoverySource}
+                onChange={(e) => setEditForm({ ...editForm, discoverySource: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+              >
+                {discoverySources.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Priorité</label>
+              <select
+                value={editForm.priority}
+                onChange={(e) => setEditForm({ ...editForm, priority: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+              >
+                {['Basse', 'Normale', 'Haute', 'Urgente'].map((p) => (
+                  <option key={p} value={p}>{p}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Page / Publicateur source</label>
+              <input
+                type="text"
+                value={editForm.sourcePublisher}
+                onChange={(e) => setEditForm({ ...editForm, sourcePublisher: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Lien source (URL)</label>
+              <input
+                type="url"
+                value={editForm.sourceUrl}
+                onChange={(e) => setEditForm({ ...editForm, sourceUrl: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Type</label>
+              <select
+                value={editForm.typeId}
+                onChange={(e) => setEditForm({ ...editForm, typeId: e.target.value, categoryId: '' })}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+              >
+                <option value="">Non défini</option>
+                {types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Catégorie</label>
+              <select
+                value={editForm.categoryId}
+                onChange={(e) => setEditForm({ ...editForm, categoryId: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+              >
+                <option value="">Non définie</option>
+                {filteredEditCats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Tranche d’âge</label>
+              <select
+                value={editForm.ageRangeId}
+                onChange={(e) => setEditForm({ ...editForm, ageRangeId: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white"
+              >
+                <option value="">Aucune</option>
+                {ageRanges.map((a) => <option key={a.id} value={a.id}>{a.label}</option>)}
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <ImageInput
+                label="Image principale"
+                value={editForm.mainImage}
+                onChange={(url) => setEditForm({ ...editForm, mainImage: url })}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <MultiImageInput
+                label="Images supplémentaires (importer ou URL)"
+                values={editForm.extraImages}
+                onChange={(urls) => setEditForm({ ...editForm, extraImages: urls })}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <MultiVideoInput
+                label="Vidéos / Reels (importer MP4/WebM ou ajouter URL)"
+                values={editForm.videos}
+                onChange={(urls) => setEditForm({ ...editForm, videos: urls })}
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Description</label>
+              <textarea
+                rows={2}
+                value={editForm.description}
+                onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Notes internes</label>
+              <textarea
+                rows={2}
+                value={editForm.notes}
+                onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+            <button type="button" onClick={() => setEditModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold">Annuler</button>
+            <button type="submit" className="px-5 py-2 rounded-xl bg-[#0F62FE] text-white text-xs font-semibold">Enregistrer</button>
           </div>
         </form>
       </Modal>

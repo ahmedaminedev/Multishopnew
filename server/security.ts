@@ -222,6 +222,14 @@ export function sanitizeExternalUrl(url: unknown): string {
   return '';
 }
 
+export function sanitizeMediaUrl(url: unknown): string {
+  if (typeof url !== 'string') return '';
+  const trimmed = url.trim();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('/uploads/') || trimmed.startsWith('/assets/')) return trimmed;
+  return sanitizeExternalUrl(trimmed);
+}
+
 export function escapeRegex(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

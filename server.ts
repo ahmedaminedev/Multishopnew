@@ -1,4 +1,4 @@
-import 'dotenv/config';
+import './server/env.ts';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
@@ -17,7 +17,7 @@ async function startServer() {
   const PORT = Number(process.env.PORT) || 3000;
 
   app.set('trust proxy', 1);
-  app.use(express.json({ limit: '8mb' }));
+  app.use(express.json({ limit: '12mb' }));
 
   // Serve uploaded images safely
   const uploadsDir = path.resolve(process.cwd(), 'public', 'uploads');
@@ -62,8 +62,26 @@ async function startServer() {
 
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: false,
+        ws: false,
+        watch: null,
+      },
       appType: 'spa',
+    });
+    app.get('/@vite/client', async (_req, res, next) => {
+      try {
+        const result = await vite.transformRequest('/@vite/client');
+        if (!result?.code) return next();
+        const patchedCode = result.code
+          .replace('console.debug("[vite] connecting...");', '')
+          .replace('transport.connect(createHMRHandler(handleMessage));', '');
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        res.send(patchedCode);
+      } catch {
+        next();
+      }
     });
     app.use(vite.middlewares);
   } else {

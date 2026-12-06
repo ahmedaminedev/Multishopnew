@@ -34,6 +34,8 @@ const STATUS_MAP: Record<string, string> = {
   'Facebook': 'bg-sky-50 text-sky-700 border-sky-200',
   'TikTok': 'bg-slate-900 text-white border-slate-900',
   'Instagram': 'bg-pink-50 text-pink-700 border-pink-200',
+  'WhatsApp': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  'Autre': 'bg-slate-100 text-slate-700 border-slate-200',
 
   // Amber / warning / waiting
   'Pas encore prise par le livreur': 'bg-amber-50 text-amber-700 border-amber-200',

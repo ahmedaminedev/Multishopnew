@@ -1,8 +1,37 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 
-export function MultiShopLogo({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
+export function MultiShopLogo({
+  size = 'md',
+  logoUrl,
+  storeName = 'MultiShop',
+}: {
+  size?: 'sm' | 'md' | 'lg';
+  logoUrl?: string;
+  storeName?: string;
+}) {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [logoUrl]);
+
   const iconDim = size === 'sm' ? 'w-7 h-7' : size === 'lg' ? 'w-10 h-10' : 'w-8 h-8';
+  const imgHeight = size === 'sm' ? 'h-7' : size === 'lg' ? 'h-10' : 'h-8 sm:h-9';
   const textSize = size === 'sm' ? 'text-lg' : size === 'lg' ? 'text-2xl' : 'text-xl';
+
+  if (logoUrl && !imgError) {
+    return (
+      <span className="inline-flex items-center gap-2 select-none whitespace-nowrap shrink-0">
+        <img
+          src={logoUrl}
+          alt={storeName || 'MultiShop'}
+          referrerPolicy="no-referrer"
+          onError={() => setImgError(true)}
+          className={`${imgHeight} w-auto max-w-[160px] object-contain`}
+        />
+      </span>
+    );
+  }
 
   return (
     <span className="inline-flex items-center gap-2.5 select-none whitespace-nowrap shrink-0">
@@ -35,8 +64,14 @@ export function MultiShopLogo({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
         <circle cx="30" cy="29.5" r="2.8" fill="#0F172A" />
       </svg>
       <span className={`font-display font-extrabold tracking-tight ${textSize}`}>
-        <span className="text-slate-900">Multi</span>
-        <span className="text-[#0F62FE]">Shop</span>
+        {storeName && storeName !== 'MultiShop' ? (
+          <span className="text-slate-900">{storeName}</span>
+        ) : (
+          <>
+            <span className="text-slate-900">Multi</span>
+            <span className="text-[#0F62FE]">Shop</span>
+          </>
+        )}
       </span>
     </span>
   );

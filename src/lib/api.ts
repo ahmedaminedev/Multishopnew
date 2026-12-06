@@ -45,7 +45,7 @@ async function request<T>(
     headers.Authorization = `Bearer ${customerTokenInMemory}`;
   }
 
-  const res = await fetch(url, { ...options, headers, credentials: 'same-origin' });
+  const res = await fetch(url, { ...options, headers, credentials: 'include' });
   const text = await res.text();
   let json: any = {};
   try {
@@ -70,6 +70,32 @@ export const api = {
     put: <T = any>(url: string, body?: any) =>
       request<T>(url, { method: 'PUT', body: JSON.stringify(body ?? {}) }, 'staff'),
     delete: <T = any>(url: string) => request<T>(url, { method: 'DELETE' }, 'staff'),
+    uploadVideo: async (file: File): Promise<{ url: string }> => {
+      const headers: Record<string, string> = {
+        'Content-Type': file.type || 'video/mp4',
+        'X-Requested-With': 'XMLHttpRequest',
+      };
+      if (staffTokenInMemory) {
+        headers.Authorization = `Bearer ${staffTokenInMemory}`;
+      }
+      const res = await fetch('/api/admin/upload-video', {
+        method: 'POST',
+        headers,
+        body: file,
+        credentials: 'include',
+      });
+      const text = await res.text();
+      let json: any = {};
+      try {
+        json = text ? JSON.parse(text) : {};
+      } catch {
+        json = {};
+      }
+      if (!res.ok) {
+        throw new ApiError(json.error || `Erreur serveur (${res.status})`, res.status, json);
+      }
+      return json as { url: string };
+    },
   },
   customer: {
     get: <T = any>(url: string) => request<T>(url, { method: 'GET' }, 'customer'),

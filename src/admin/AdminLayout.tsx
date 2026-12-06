@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Activity,
   BadgePercent,
@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  Clock,
   ExternalLink,
   FolderTree,
   Handshake,
@@ -28,7 +29,7 @@ import {
 } from 'lucide-react';
 import { MultiShopLogo } from '../components/ui/BrandLogo.tsx';
 import { api } from '../lib/api.ts';
-import { formatTnd } from '../lib/format.ts';
+import { formatDateTime, formatTnd } from '../lib/format.ts';
 import { useApp } from '../lib/appContext.tsx';
 import { Link, useRouter } from '../lib/router.tsx';
 
@@ -91,12 +92,53 @@ const NAV_GROUPS: NavGroup[] = [
 
 export function AdminLayout({ children }: { children: React.ReactNode }) {
   const { path, navigate } = useRouter();
-  const { staffUser, logoutStaff } = useApp();
+  const { staffUser, logoutStaff, storeSettings } = useApp();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState<any>(null);
   const [searching, setSearching] = useState(false);
+  const [orderAlertsCount, setOrderAlertsCount] = useState(0);
+  const [pendingOrdersCount, setPendingOrdersCount] = useState(0);
+  const [reminders, setReminders] = useState<{
+    totalCount: number;
+    supplierCount: number;
+    clientCount: number;
+    supplierReminders: any[];
+    clientReminders: any[];
+  }>({
+    totalCount: 0,
+    supplierCount: 0,
+    clientCount: 0,
+    supplierReminders: [],
+    clientReminders: [],
+  });
+  const [bellOpen, setBellOpen] = useState(false);
+  const bellRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (bellRef.current && !bellRef.current.contains(e.target as Node)) {
+        setBellOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    if (!staffUser) return;
+    api.staff
+      .get('/api/admin/dashboard')
+      .then((res) => {
+        setOrderAlertsCount(Number(res?.kpis?.unreviewedDuplicateOrderAlerts) || 0);
+        setPendingOrdersCount(Number(res?.kpis?.pendingStoreOrdersCount) || 0);
+        if (res?.reminders) {
+          setReminders(res.reminders);
+        }
+      })
+      .catch(() => {});
+  }, [staffUser?.id, path]);
 
   useEffect(() => {
     const q = searchTerm.trim();
@@ -152,7 +194,44 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
-                    {!collapsed && <span className="truncate">{item.label}</span>}
+                    {!collapsed && <span className="truncate flex-1">{item.label}</span>}
+                    {!collapsed && item.to === '/admin/suppliers' && reminders.supplierCount > 0 && (
+                      <span
+                        title="Retours grossistes attendus"
+                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                          active ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {reminders.supplierCount}
+                      </span>
+                    )}
+                    {!collapsed && item.to === '/admin/follow-ups' && reminders.clientCount > 0 && (
+                      <span
+                        title="Relances clients actives"
+                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                          active ? 'bg-white/25 text-white' : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {reminders.clientCount}
+                      </span>
+                    )}
+                    {!collapsed && item.to === '/admin/orders' && orderAlertsCount > 0 && (
+                      <span
+                        title="Commandes multiples ou identiques à vérifier"
+                        className="px-1.5 py-0.5 rounded-full bg-amber-500 text-white text-[10px] font-bold leading-none"
+                      >
+                        ! {orderAlertsCount}
+                      </span>
+                    )}
+                    {!collapsed && item.to === '/admin/orders' && orderAlertsCount === 0 && pendingOrdersCount > 0 && (
+                      <span
+                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold leading-none ${
+                          active ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'
+                        }`}
+                      >
+                        {pendingOrdersCount}
+                      </span>
+                    )}
                   </Link>
                 );
               })}
@@ -183,7 +262,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
         <div className="h-16 px-4 border-b border-slate-100 flex items-center justify-between gap-2">
           {!collapsed && (
             <Link to="/admin">
-              <MultiShopLogo size="sm" />
+              <MultiShopLogo size="sm" logoUrl={storeSettings?.logoUrl} storeName={storeSettings?.storeName} />
             </Link>
           )}
           <button
@@ -227,7 +306,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           <div className="fixed inset-0 bg-slate-900/50" onClick={() => setMobileOpen(false)} />
           <aside className="relative w-72 bg-white h-full flex flex-col z-10 shadow-xl">
             <div className="h-16 px-4 border-b border-slate-100 flex items-center justify-between">
-              <MultiShopLogo size="sm" />
+              <MultiShopLogo size="sm" logoUrl={storeSettings?.logoUrl} storeName={storeSettings?.storeName} />
               <button type="button" onClick={() => setMobileOpen(false)} className="p-1.5 text-slate-500">
                 <X className="w-5 h-5" />
               </button>
@@ -389,7 +468,109 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
+            <div ref={bellRef} className="relative">
+              <button
+                type="button"
+                onClick={() => setBellOpen((v) => !v)}
+                className="relative p-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 cursor-pointer"
+                aria-label="Rappels et relances"
+                title="Rappels Grossistes & Clients"
+              >
+                <Bell className="w-4 h-4" />
+                {reminders.totalCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-600 text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+                    {reminders.totalCount > 99 ? '99+' : reminders.totalCount}
+                  </span>
+                )}
+              </button>
+
+              {bellOpen && (
+                <div className="absolute right-0 top-full mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-slate-200 shadow-xl z-50 overflow-hidden">
+                  <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-900">Rappels & Relances ({reminders.totalCount})</span>
+                    <button type="button" onClick={() => setBellOpen(false)} className="text-slate-400 hover:text-slate-700 cursor-pointer">
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="max-h-96 overflow-y-auto divide-y divide-slate-100 text-xs">
+                    {reminders.totalCount === 0 ? (
+                      <p className="py-8 text-center text-slate-400">Aucune relance imminente ou en retard.</p>
+                    ) : (
+                      <>
+                        {/* Strictly separated: Grossistes (Sourcing) */}
+                        {reminders.supplierReminders.length > 0 && (
+                          <div className="p-3 space-y-1.5">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
+                              Grossistes (Sourcing · {reminders.supplierCount})
+                            </p>
+                            {reminders.supplierReminders.map((r) => (
+                              <button
+                                key={r.interactionId}
+                                type="button"
+                                onClick={() => {
+                                  setBellOpen(false);
+                                  navigate(`/admin/suppliers/${r.supplierId}`);
+                                }}
+                                className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-slate-50 flex items-start justify-between gap-2 cursor-pointer"
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-bold text-slate-900 truncate">{r.supplierName}</p>
+                                  <p className="text-[11px] text-slate-500 truncate">
+                                    {r.futureProductName ? `${r.futureProductName} · ` : ''}{r.contactSource}
+                                  </p>
+                                  <p className={`text-[11px] font-medium flex items-center gap-1 mt-0.5 ${r.urgency === 'overdue' ? 'text-red-600' : 'text-amber-700'}`}>
+                                    <Clock className="w-3 h-3 shrink-0" />
+                                    {formatDateTime(r.dueAt)}
+                                  </p>
+                                </div>
+                                <span className={`text-[10px] font-bold shrink-0 ${r.urgency === 'overdue' ? 'text-red-600' : 'text-amber-700'}`}>
+                                  {r.urgency === 'overdue' ? 'En retard' : 'Bientôt'}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Strictly separated: Futurs Clients (Prospection) */}
+                        {reminders.clientReminders.length > 0 && (
+                          <div className="p-3 space-y-1.5">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
+                              Futurs Clients (Prospection · {reminders.clientCount})
+                            </p>
+                            {reminders.clientReminders.map((r) => (
+                              <button
+                                key={r.id}
+                                type="button"
+                                onClick={() => {
+                                  setBellOpen(false);
+                                  navigate(`/admin/clients/${r.clientId}`);
+                                }}
+                                className="w-full text-left px-2.5 py-2 rounded-xl hover:bg-slate-50 flex items-start justify-between gap-2 cursor-pointer"
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-bold text-slate-900 truncate">{r.clientName}</p>
+                                  <p className="text-[11px] text-slate-500 truncate">{r.reason}</p>
+                                  <p className={`text-[11px] font-medium flex items-center gap-1 mt-0.5 ${r.urgency === 'overdue' ? 'text-red-600' : 'text-amber-700'}`}>
+                                    <Clock className="w-3 h-3 shrink-0" />
+                                    {formatDateTime(r.dueAt)}
+                                  </p>
+                                </div>
+                                <span className={`text-[10px] font-bold shrink-0 ${r.urgency === 'overdue' ? 'text-red-600' : 'text-amber-700'}`}>
+                                  {r.urgency === 'overdue' ? 'En retard' : 'Bientôt'}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
             <Link
               to="/"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 whitespace-nowrap"

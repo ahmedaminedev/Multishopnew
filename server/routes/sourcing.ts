@@ -16,6 +16,7 @@ import {
   sanitizeExternalUrl,
   sanitizeImageUrl,
   sanitizeInput,
+  sanitizeMediaUrl,
 } from '../security.ts';
 import {
   calculateProductPricing,
@@ -160,7 +161,7 @@ router.post('/future-products', async (req: AuthenticatedRequest, res) => {
         ? body.extraImages.map(sanitizeImageUrl).filter(Boolean)
         : [],
       videos: Array.isArray(body.videos)
-        ? body.videos.map(sanitizeExternalUrl).filter(Boolean)
+        ? body.videos.map(sanitizeMediaUrl).filter(Boolean)
         : [],
       description: String(body.description || ''),
       discoverySource: body.discoverySource || 'Facebook',
@@ -276,7 +277,7 @@ router.patch('/future-products/:id', async (req: AuthenticatedRequest, res) => {
     if (body.name !== undefined) fp.name = String(body.name).trim();
     if (body.mainImage !== undefined) fp.mainImage = sanitizeImageUrl(body.mainImage);
     if (Array.isArray(body.extraImages)) fp.extraImages = body.extraImages.map(sanitizeImageUrl).filter(Boolean);
-    if (Array.isArray(body.videos)) fp.videos = body.videos.map(sanitizeExternalUrl).filter(Boolean);
+    if (Array.isArray(body.videos)) fp.videos = body.videos.map(sanitizeMediaUrl).filter(Boolean);
     if (body.description !== undefined) fp.description = String(body.description);
     if (body.discoverySource !== undefined) fp.discoverySource = body.discoverySource;
     if (body.customSourceLabel !== undefined) fp.customSourceLabel = String(body.customSourceLabel);
@@ -408,6 +409,12 @@ router.post('/future-products/:id/convert', async (req: AuthenticatedRequest, re
     const images: string[] = [];
     if (body.mainImage) images.push(sanitizeImageUrl(body.mainImage));
     else if (fp.mainImage) images.push(fp.mainImage);
+    if (Array.isArray(fp.extraImages)) {
+      for (const img of fp.extraImages) {
+        const clean = sanitizeImageUrl(img);
+        if (clean && !images.includes(clean)) images.push(clean);
+      }
+    }
     if (Array.isArray(body.images)) {
       for (const img of body.images) {
         const clean = sanitizeImageUrl(img);
@@ -415,12 +422,17 @@ router.post('/future-products/:id/convert', async (req: AuthenticatedRequest, re
       }
     }
 
+    const videoUrl = sanitizeMediaUrl(body.videoUrl || (Array.isArray(fp.videos) ? fp.videos[0] : ''));
+
     const product = await Product.create({
       name,
       reference,
       sku: String(body.sku || ''),
       images,
+      shortDescription: String(body.shortDescription || ''),
       description: String(body.description ?? fp.description ?? ''),
+      posterImage: sanitizeImageUrl(body.posterImage),
+      videoUrl,
       typeId,
       categoryId,
       ageRangeId: isValidObjectId(ageRangeId) ? ageRangeId : null,
@@ -584,13 +596,44 @@ router.post('/suppliers', async (req: AuthenticatedRequest, res) => {
   }
 });
 
+router.get('/suppliers/pricing-preview', async (req: AuthenticatedRequest, res) => {
+  try {
+    const futureProductId = String(req.query.futureProductId || '');
+    const unitPrice = Math.max(0, Number(req.query.unitPrice) || 0);
+    if (!isValidObjectId(futureProductId)) {
+      return res.status(400).json({ error: 'Future Product invalide.' });
+    }
+    const fp = await FutureProduct.findById(futureProductId).select('name typeId').lean();
+    if (!fp) return res.status(404).json({ error: 'Future Product introuvable.' });
+
+    const settings = await getOrCreateStoreSettings();
+    const canViewCost =
+      req.staffUser!.role === 'super_admin' ||
+      (settings.allowCollaboratorViewCost && req.staffUser!.permissions?.viewCost !== false);
+
+    const calc = await calculateProductPricing({
+      unitPrice,
+      quantity: 1,
+      typeId: fp.typeId ? String(fp.typeId) : null,
+    });
+    res.json({
+      futureProductName: fp.name,
+      pricing: filterPricingForStaff(calc, req.staffUser!.role, canViewCost),
+    });
+  } catch {
+    res.status(500).json({ error: 'Erreur lors du calcul prévisionnel.' });
+  }
+});
+
 router.get('/suppliers/:id', async (req, res) => {
   try {
     if (!isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Identifiant invalide.' });
-    const supplier = await Supplier.findById(req.params.id).lean();
+    const supplier = await Supplier.findById(req.params.id)
+      .populate('interactions.futureProductId', 'name mainImage status')
+      .lean();
     if (!supplier) return res.status(404).json({ error: 'Fournisseur introuvable.' });
 
-    const [offers, purchases] = await Promise.all([
+    const [offers, purchases, futureProducts] = await Promise.all([
       SupplierOffer.find({ supplierId: supplier._id })
         .populate('futureProductId', 'name status mainImage')
         .sort({ createdAt: -1 })
@@ -599,12 +642,23 @@ router.get('/suppliers/:id', async (req, res) => {
         .populate('futureProductId', 'name')
         .sort({ createdAt: -1 })
         .lean(),
+      FutureProduct.find({ isArchived: false })
+        .select('name status mainImage')
+        .sort({ createdAt: -1 })
+        .limit(100)
+        .lean(),
     ]);
 
+    const interactions = ((supplier as any).interactions || []).map((it: any) => ({
+      ...it,
+      id: String(it._id),
+    }));
+
     res.json({
-      item: { ...supplier, id: String(supplier._id) },
+      item: { ...supplier, id: String(supplier._id), interactions },
       offers: offers.map((o: any) => ({ ...o, id: String(o._id) })),
       purchases: purchases.map((p: any) => ({ ...p, id: String(p._id) })),
+      futureProducts: futureProducts.map((fp: any) => ({ ...fp, id: String(fp._id) })),
     });
   } catch {
     res.status(500).json({ error: 'Erreur lors du chargement de la fiche fournisseur.' });
@@ -667,21 +721,133 @@ router.post('/suppliers/:id/interactions', async (req: AuthenticatedRequest, res
     const supplier = await Supplier.findById(req.params.id);
     if (!supplier) return res.status(404).json({ error: 'Fournisseur introuvable.' });
 
-    const note = String(sanitizeInput(req.body || {}).note || '').trim();
-    if (!note) return res.status(400).json({ error: 'La note d’interaction est requise.' });
+    const body = sanitizeInput(req.body || {});
+    const note = String(body.note || '').trim();
+    if (!note) return res.status(400).json({ error: 'La note de négociation est requise.' });
+
+    const allowedOutcomes = ['En attente de retour', 'Validée', 'Refusée', 'Info'];
+    const outcome = allowedOutcomes.includes(body.outcome) ? body.outcome : 'Info';
+    const futureProductId = isValidObjectId(body.futureProductId) ? body.futureProductId : null;
+    const proposedUnitPrice =
+      body.proposedUnitPrice !== undefined &&
+      body.proposedUnitPrice !== '' &&
+      body.proposedUnitPrice !== null &&
+      !Number.isNaN(Number(body.proposedUnitPrice))
+        ? Math.max(0, roundTnd(Number(body.proposedUnitPrice)))
+        : null;
+
+    let followUpDate: Date | null = null;
+    if (body.followUpDate) {
+      const parsed = new Date(body.followUpDate);
+      if (!Number.isNaN(parsed.getTime())) followUpDate = parsed;
+    }
+    if (outcome === 'En attente de retour' && !followUpDate) {
+      return res.status(400).json({ error: 'Veuillez indiquer la date/heure de retour prévue.' });
+    }
+
+    const parsedDate = body.date ? new Date(body.date) : new Date();
+    const interactionDate = Number.isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+    const remindBeforeHours =
+      body.remindBeforeHours !== undefined && body.remindBeforeHours !== ''
+        ? Math.max(0, Number(body.remindBeforeHours) || 0)
+        : 4;
 
     supplier.interactions.unshift({
-      date: new Date(),
+      date: interactionDate,
+      futureProductId: futureProductId as any,
+      contactSource: String(body.contactSource || 'Téléphone').trim() || 'Téléphone',
+      proposedUnitPrice,
+      outcome,
+      followUpDate,
+      remindBeforeHours,
+      followUpDone: outcome !== 'En attente de retour',
+      discussionCapture: sanitizeImageUrl(body.discussionCapture),
       note,
       userId: req.staffUser!.id as any,
       userName: req.staffUser!.name,
-    });
-    if (supplier.status === 'Prospect') supplier.status = 'Contacté';
+    } as any);
+
+    const isNegotiating = outcome === 'En attente de retour' || proposedUnitPrice !== null;
+    if (supplier.status === 'Prospect') {
+      supplier.status = isNegotiating ? 'En négociation' : 'Contacté';
+    } else if (supplier.status === 'Contacté' && isNegotiating) {
+      supplier.status = 'En négociation';
+    }
     await supplier.save();
+
+    let fpLabel = '';
+    if (futureProductId) {
+      const fp = await FutureProduct.findById(futureProductId);
+      if (fp) {
+        fpLabel = fp.name;
+        if (isNegotiating && ['Nouveau', 'À étudier', 'Recherche de grossistes'].includes(fp.status)) {
+          fp.status = 'En négociation';
+          await fp.save();
+        }
+      }
+    }
+
+    await logActivity({
+      actorType: 'staff',
+      actorId: req.staffUser!.id,
+      actorName: req.staffUser!.name,
+      actorRole: req.staffUser!.role,
+      action: 'Négociation contact grossiste',
+      entityType: 'Supplier',
+      entityId: String(supplier._id),
+      entityLabel: fpLabel ? `${supplier.name} — ${fpLabel}` : supplier.name,
+      details: `${outcome}${proposedUnitPrice !== null ? ` · Prix: ${proposedUnitPrice} DT` : ''}`,
+    });
 
     res.json({ item: { ...supplier.toObject(), id: String(supplier._id) } });
   } catch {
-    res.status(500).json({ error: 'Erreur lors de l’ajout de l’interaction fournisseur.' });
+    res.status(500).json({ error: 'Erreur lors de l’enregistrement de la négociation fournisseur.' });
+  }
+});
+
+router.patch('/suppliers/:id/interactions/:interactionId', async (req: AuthenticatedRequest, res) => {
+  try {
+    if (!isValidObjectId(req.params.id) || !isValidObjectId(req.params.interactionId)) {
+      return res.status(400).json({ error: 'Identifiant invalide.' });
+    }
+    const supplier = await Supplier.findById(req.params.id);
+    if (!supplier) return res.status(404).json({ error: 'Fournisseur introuvable.' });
+
+    const entry = (supplier.interactions as any).id(req.params.interactionId);
+    if (!entry) return res.status(404).json({ error: 'Échange introuvable.' });
+
+    const body = sanitizeInput(req.body || {});
+    if (body.followUpDone !== undefined) entry.followUpDone = Boolean(body.followUpDone);
+    if (body.outcome !== undefined && ['En attente de retour', 'Validée', 'Refusée', 'Info'].includes(body.outcome)) {
+      entry.outcome = body.outcome;
+      if (body.outcome !== 'En attente de retour' && body.followUpDone === undefined) {
+        entry.followUpDone = true;
+      }
+    }
+    if (body.followUpDate !== undefined) {
+      entry.followUpDate = body.followUpDate ? new Date(body.followUpDate) : null;
+    }
+    if (body.remindBeforeHours !== undefined) {
+      entry.remindBeforeHours = Math.max(0, Number(body.remindBeforeHours) || 0);
+    }
+
+    await supplier.save();
+
+    await logActivity({
+      actorType: 'staff',
+      actorId: req.staffUser!.id,
+      actorName: req.staffUser!.name,
+      actorRole: req.staffUser!.role,
+      action: 'Mise à jour relance grossiste',
+      entityType: 'Supplier',
+      entityId: String(supplier._id),
+      entityLabel: supplier.name,
+      details: `Statut: ${entry.outcome}${entry.followUpDone ? ' (traité)' : ''}`,
+    });
+
+    res.json({ item: { ...supplier.toObject(), id: String(supplier._id) } });
+  } catch {
+    res.status(500).json({ error: 'Erreur lors de la mise à jour de la relance fournisseur.' });
   }
 });
 
@@ -782,6 +948,7 @@ router.post('/offers', async (req: AuthenticatedRequest, res) => {
       status: body.status || 'Active',
       paymentTerms: String(body.paymentTerms || ''),
       estimatedLeadDays: body.estimatedLeadDays ? Number(body.estimatedLeadDays) : null,
+      discussionCapture: sanitizeImageUrl(body.discussionCapture),
       notes: String(body.notes || ''),
       priceHistory: [
         {
@@ -873,6 +1040,7 @@ router.patch('/offers/:id', async (req: AuthenticatedRequest, res) => {
     if (body.estimatedLeadDays !== undefined) {
       offer.estimatedLeadDays = body.estimatedLeadDays ? Number(body.estimatedLeadDays) : null;
     }
+    if (body.discussionCapture !== undefined) offer.discussionCapture = sanitizeImageUrl(body.discussionCapture);
     if (body.notes !== undefined) offer.notes = String(body.notes);
     offer.updatedBy = req.staffUser!.id as any;
 

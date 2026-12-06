@@ -40,7 +40,17 @@ function serializePublicProduct(p: any) {
     name: p.name,
     reference: p.reference,
     images: p.images || [],
+    shortDescription: p.shortDescription || '',
     description: p.description || '',
+    posterImage: p.posterImage || '',
+    highlights: Array.isArray(p.highlights) ? p.highlights : [],
+    videoUrl: p.videoUrl || '',
+    faqs: Array.isArray(p.faqs)
+      ? p.faqs.map((f: any) => ({ question: f.question || '', answer: f.answer || '' }))
+      : [],
+    similarProductIds: Array.isArray(p.similarProductIds)
+      ? p.similarProductIds.map((id: any) => String(id))
+      : [],
     type: p.typeId ? { id: String(p.typeId._id || p.typeId), name: p.typeId.name } : null,
     category: p.categoryId
       ? { id: String(p.categoryId._id || p.categoryId), name: p.categoryId.name }
@@ -119,6 +129,8 @@ router.get('/public/home', async (_req, res) => {
     res.json({
       settings: {
         storeName: settings.storeName,
+        logoUrl: settings.logoUrl || '',
+        heroSlides: Array.isArray(settings.heroSlides) ? settings.heroSlides : [],
         currency: settings.currency,
         aboutText: settings.aboutText,
         contactPhone: settings.contactPhone,
@@ -187,7 +199,49 @@ router.get('/public/products/:id', async (req, res) => {
       .populate('ageRangeId', 'label')
       .lean();
     if (!p) return res.status(404).json({ error: 'Produit introuvable ou indisponible.' });
-    res.json({ item: serializePublicProduct(p) });
+
+    const manualIds = Array.isArray((p as any).similarProductIds)
+      ? (p as any).similarProductIds.map((id: any) => String(id)).filter((id: string) => id !== String(p._id))
+      : [];
+
+    let similarDocs: any[] = [];
+    if (manualIds.length > 0) {
+      const found = await Product.find({
+        _id: { $in: manualIds },
+        visibleInStore: true,
+        status: 'Actif',
+      })
+        .populate('typeId', 'name')
+        .populate('categoryId', 'name')
+        .populate('ageRangeId', 'label')
+        .lean();
+      const orderMap = new Map<string, number>(manualIds.map((id: string, i: number) => [id, i]));
+      similarDocs = found.sort(
+        (a: any, b: any) => (orderMap.get(String(a._id)) ?? 99) - (orderMap.get(String(b._id)) ?? 99)
+      );
+    }
+
+    if (similarDocs.length < 4) {
+      const excludeIds = [p._id, ...similarDocs.map((d: any) => d._id)];
+      const fallback = await Product.find({
+        _id: { $nin: excludeIds },
+        visibleInStore: true,
+        status: 'Actif',
+        categoryId: (p as any).categoryId?._id || (p as any).categoryId,
+      })
+        .populate('typeId', 'name')
+        .populate('categoryId', 'name')
+        .populate('ageRangeId', 'label')
+        .sort({ createdAt: -1 })
+        .limit(4 - similarDocs.length)
+        .lean();
+      similarDocs = [...similarDocs, ...fallback];
+    }
+
+    res.json({
+      item: serializePublicProduct(p),
+      similarProducts: similarDocs.slice(0, 4).map(serializePublicProduct),
+    });
   } catch {
     res.status(500).json({ error: 'Erreur lors du chargement du produit.' });
   }
@@ -433,6 +487,94 @@ function isOrderOngoing(order: any): boolean {
   return order.status === 'En cours' || order.status === 'Confirmée (par tél)';
 }
 
+const ALLOWED_ORDER_SOURCES = ['Site Web', 'Facebook', 'TikTok', 'Instagram', 'WhatsApp', 'Autre'];
+
+function normalizeOrderSource(raw: unknown, fallback = 'Site Web'): string {
+  const val = String(raw || '').trim();
+  if (ALLOWED_ORDER_SOURCES.includes(val)) return val;
+  const lower = val.toLowerCase();
+  if (lower === 'facebook' || lower === 'fb') return 'Facebook';
+  if (lower === 'tiktok' || lower === 'tt') return 'TikTok';
+  if (lower === 'instagram' || lower === 'ig' || lower === 'insta') return 'Instagram';
+  if (lower === 'whatsapp' || lower === 'wa') return 'WhatsApp';
+  if (lower === 'site' || lower === 'site web' || lower === 'web' || lower === 'website') return 'Site Web';
+  return fallback;
+}
+
+function groupOngoingDuplicateOrders(ongoingList: any[]) {
+  const n = ongoingList.length;
+  const parent = Array.from({ length: n }, (_, i) => i);
+  const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const unite = (a: number, b: number) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent[rb] = ra;
+  };
+
+  const phoneIdx = new Map<string, number>();
+  const customerIdx = new Map<string, number>();
+
+  for (let i = 0; i < n; i++) {
+    const ord = ongoingList[i];
+    const phone = ord.normalizedPhone || normalizePhone(ord.customerPhone);
+    if (phone) {
+      if (phoneIdx.has(phone)) unite(i, phoneIdx.get(phone)!);
+      else phoneIdx.set(phone, i);
+    }
+    if (ord.customerId) {
+      const cid = String(ord.customerId);
+      if (customerIdx.has(cid)) unite(i, customerIdx.get(cid)!);
+      else customerIdx.set(cid, i);
+    }
+  }
+
+  const buckets = new Map<number, any[]>();
+  for (let i = 0; i < n; i++) {
+    const root = find(i);
+    if (!buckets.has(root)) buckets.set(root, []);
+    buckets.get(root)!.push(ongoingList[i]);
+  }
+
+  const activeDuplicateGroups: any[] = [];
+  for (const group of buckets.values()) {
+    if (group.length < 2) continue;
+    const sigs = group.map((g) => getItemsSignature(g.items));
+    const exactMatch = new Set(sigs).size < sigs.length;
+    const sources = Array.from(new Set(group.map((g) => g.source || 'Site Web')));
+    const hasUnreviewed = group.some((g) => !g.duplicateReviewed);
+    const key =
+      group[0].normalizedPhone ||
+      normalizePhone(group[0].customerPhone) ||
+      String(group[0].customerId || group[0]._id);
+
+    activeDuplicateGroups.push({
+      key,
+      customerName: group[0].customerName,
+      customerPhone: group[0].customerPhone,
+      exactMatch,
+      differentSources: sources.length > 1,
+      sources,
+      hasUnreviewed,
+      orders: group.map((o: any) => ({
+        id: String(o._id),
+        orderNumber: o.orderNumber,
+        source: o.source || 'Site Web',
+        customerName: o.customerName,
+        customerPhone: o.customerPhone,
+        totalAmount: o.totalAmount,
+        status: o.status,
+        courierStatus: o.courierStatus || 'Pas encore prise par le livreur',
+        deliveryStatus: o.deliveryStatus || 'En cours de livraison',
+        createdAt: o.createdAt,
+        items: o.items,
+        duplicateReviewed: Boolean(o.duplicateReviewed),
+      })),
+    });
+  }
+
+  return activeDuplicateGroups;
+}
+
 async function detectOrderDuplicatesFor(orderDoc: any) {
   const normPhone = normalizePhone(orderDoc.customerPhone);
   const ongoing = await StoreOrder.find({
@@ -525,6 +667,7 @@ router.post('/customer/orders', requireCustomer, async (req: AuthenticatedReques
     }
 
     const orderNumber = `CMD-${Date.now().toString(36).toUpperCase()}`;
+    const source = normalizeOrderSource(body.source, 'Site Web');
     const order = await StoreOrder.create({
       orderNumber,
       customerId: customer._id,
@@ -534,7 +677,7 @@ router.post('/customer/orders', requireCustomer, async (req: AuthenticatedReques
       deliveryAddress,
       city,
       deliveryNotes,
-      source: 'Site Web',
+      source,
       paymentMethod: 'cash_on_delivery',
       items: cart.items.map((it) => ({
         itemType: it.itemType,
@@ -570,7 +713,7 @@ router.post('/customer/orders', requireCustomer, async (req: AuthenticatedReques
       entityType: 'StoreOrder',
       entityId: String(order._id),
       entityLabel: orderNumber,
-      details: `Source: Site Web · Total: ${cart.totalAmount} DT (${cart.items.length} article(s))`,
+      details: `Source: ${source} · Total: ${cart.totalAmount} DT (${cart.items.length} article(s))`,
     });
 
     res.status(201).json({ item: { ...order.toObject(), id: String(order._id) } });
@@ -619,44 +762,7 @@ router.get('/admin/orders', requireStaff, async (req, res) => {
     ]);
 
     const ongoingList = allOngoing.filter(isOrderOngoing);
-    const byCustomerKey = new Map<string, any[]>();
-    for (const ord of ongoingList) {
-      const key = ord.normalizedPhone || normalizePhone(ord.customerPhone) || String(ord.customerId || ord._id);
-      if (!byCustomerKey.has(key)) byCustomerKey.set(key, []);
-      byCustomerKey.get(key)!.push(ord);
-    }
-
-    const activeDuplicateGroups: any[] = [];
-    for (const [key, group] of byCustomerKey.entries()) {
-      if (group.length < 2) continue;
-      const sigs = group.map((g) => getItemsSignature(g.items));
-      const exactMatch = new Set(sigs).size < sigs.length;
-      const sources = Array.from(new Set(group.map((g) => g.source || 'Site Web')));
-      const hasUnreviewed = group.some((g) => !g.duplicateReviewed);
-      activeDuplicateGroups.push({
-        key,
-        customerName: group[0].customerName,
-        customerPhone: group[0].customerPhone,
-        exactMatch,
-        differentSources: sources.length > 1,
-        sources,
-        hasUnreviewed,
-        orders: group.map((o: any) => ({
-          id: String(o._id),
-          orderNumber: o.orderNumber,
-          source: o.source || 'Site Web',
-          customerName: o.customerName,
-          customerPhone: o.customerPhone,
-          totalAmount: o.totalAmount,
-          status: o.status,
-          courierStatus: o.courierStatus || 'Pas encore prise par le livreur',
-          deliveryStatus: o.deliveryStatus || 'En cours de livraison',
-          createdAt: o.createdAt,
-          items: o.items,
-          duplicateReviewed: Boolean(o.duplicateReviewed),
-        })),
-      });
-    }
+    const activeDuplicateGroups = groupOngoingDuplicateOrders(ongoingList);
 
     const groupByOrderId = new Map<string, any>();
     for (const grp of activeDuplicateGroups) {
@@ -1027,8 +1133,12 @@ router.patch('/admin/orders/:id/status', requireStaff, async (req: Authenticated
     if (body.courierStatus === 'Retour') {
       nextDelivery = 'Retour';
     }
-    // 3. If courierStatus is moved back from 'Retour' to 'Prise par le livreur' -> reset deliveryStatus to 'En cours de livraison' unless already 'Livrée au client'
-    if (body.courierStatus === 'Prise par le livreur' && nextDelivery === 'Retour') {
+    // 3. If courierStatus moves back from 'Retour' -> reset deliveryStatus to 'En cours de livraison'
+    if (
+      (body.courierStatus === 'Prise par le livreur' ||
+        body.courierStatus === 'Pas encore prise par le livreur') &&
+      nextDelivery === 'Retour'
+    ) {
       nextDelivery = 'En cours de livraison';
     }
     // 4. If status returns to 'En cours', reset sub-statuses cleanly

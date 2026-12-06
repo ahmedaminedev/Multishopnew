@@ -1,0 +1,1730 @@
+{
+  "database": "multishopnews",
+  "version": "1.0.0",
+  "description": "Base de données complète de test MultiShop Tunisie (Sourcing, Stock, Prospection, Ventes & Boutique en ligne)",
+  "collections": {
+    "storesettings": [
+      {
+        "_id": "660000000000000000000010",
+        "singletonKey": "default",
+        "storeName": "MultiShop",
+        "logoUrl": "",
+        "currency": "DT",
+        "allowNegativeStock": false,
+        "allowCollaboratorViewCost": true,
+        "blockBelowMinForCollaborator": true,
+        "aboutText": "MultiShop sélectionne des produits high-tech, maison, éveil et sport au meilleur prix en Tunisie. Tous nos articles sont vérifiés avant expédition avec paiement à la livraison dans les 24 gouvernorats et support client 7j/7.",
+        "contactPhone": "+216 92 702 533",
+        "contactEmail": "contact@multishop.tn",
+        "contactAddress": "Avenue Habib Bourguiba, Centre Ville, Tunis, Tunisie",
+        "heroSlides": [
+          {
+            "badge": "Nouvelle collection Audio",
+            "titleStart": "Découvrez nos produits ",
+            "titleHighlight": "au meilleur prix !",
+            "subtitle": "Qualité vérifiée, garantie et paiement à la livraison partout en Tunisie.",
+            "ctaLabel": "Voir nos produits",
+            "ctaTo": "/produits",
+            "image": "/uploads/multishopnews/affiche-audio-pro.svg"
+          },
+          {
+            "badge": "Offres & Packs Exclusifs",
+            "titleStart": "Économisez davantage avec nos ",
+            "titleHighlight": "packs avantageux !",
+            "subtitle": "Des combinaisons prêtes à commander pour le bureau, la maison et le sport.",
+            "ctaLabel": "Découvrir les packs",
+            "ctaTo": "/packs",
+            "image": "/uploads/multishopnews/banner-packs.svg"
+          },
+          {
+            "badge": "Paiement à la livraison",
+            "titleStart": "Commandez en ligne en toute ",
+            "titleHighlight": "confiance et rapidité !",
+            "subtitle": "Vérifiez votre colis à la réception et profitez de notre support client 7j/7.",
+            "ctaLabel": "Voir les promotions",
+            "ctaTo": "/produits?promo=true",
+            "image": ""
+          }
+        ],
+        "customDiscoverySources": [
+          "Facebook",
+          "TikTok",
+          "Instagram",
+          "Site Web",
+          "WhatsApp",
+          "Grossiste",
+          "Salon Pro",
+          "Autre"
+        ],
+        "customClientStatuses": [
+          "Nouveau",
+          "Contacté",
+          "Intéressé",
+          "Client régulier",
+          "Revendeur",
+          "Non intéressé"
+        ],
+        "customInteractionStatuses": [
+          "Première prise de contact",
+          "Intéressé",
+          "Prix proposé",
+          "En attente",
+          "À recontacter",
+          "Vente confirmée",
+          "Non intéressé",
+          "Annulé"
+        ],
+        "customPaymentStatuses": [
+          "Non payé",
+          "Partiellement payé",
+          "Payé",
+          "Virement bancaire",
+          "Autre"
+        ]
+      }
+    ],
+    "pricingconfigs": [
+      {
+        "_id": "660000000000000000000020",
+        "singletonKey": "default",
+        "globalCoefficient": 1.45,
+        "minPriceCoefficient": 1.2,
+        "defaultTransportFee": 8,
+        "defaultExtraChargePercent": 2,
+        "packForecastCoefficient": 1.4,
+        "packMinPriceCoefficient": 1.18,
+        "typeRules": [
+          {
+            "typeId": "660000000000000000000101",
+            "forecastCoefficient": 1.5,
+            "minPriceCoefficient": 1.22,
+            "extraChargePercent": 2
+          },
+          {
+            "typeId": "660000000000000000000102",
+            "forecastCoefficient": 1.45,
+            "minPriceCoefficient": 1.2,
+            "extraChargePercent": 1.5
+          },
+          {
+            "typeId": "660000000000000000000103",
+            "forecastCoefficient": 1.55,
+            "minPriceCoefficient": 1.25,
+            "extraChargePercent": 2
+          },
+          {
+            "typeId": "660000000000000000000104",
+            "forecastCoefficient": 1.4,
+            "minPriceCoefficient": 1.18,
+            "extraChargePercent": 1
+          }
+        ],
+        "updatedBy": "660000000000000000000001"
+      }
+    ],
+    "producttypes": [
+      {
+        "_id": "660000000000000000000101",
+        "name": "Audio & High-Tech",
+        "slug": "audio-high-tech",
+        "icon": "Headphones",
+        "pastelColor": "#EFF6FF",
+        "isActive": true,
+        "isArchived": false,
+        "sortOrder": 1,
+        "createdBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000102",
+        "name": "Maison & Cuisine",
+        "slug": "maison-cuisine",
+        "icon": "Home",
+        "pastelColor": "#ECFDF5",
+        "isActive": true,
+        "isArchived": false,
+        "sortOrder": 2,
+        "createdBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000103",
+        "name": "Jouets & Éveil",
+        "slug": "jouets-eveil",
+        "icon": "Gamepad2",
+        "pastelColor": "#FFF7ED",
+        "isActive": true,
+        "isArchived": false,
+        "sortOrder": 3,
+        "createdBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000104",
+        "name": "Sport & Bien-être",
+        "slug": "sport-bien-etre",
+        "icon": "Dumbbell",
+        "pastelColor": "#FDF2F8",
+        "isActive": true,
+        "isArchived": false,
+        "sortOrder": 4,
+        "createdBy": "660000000000000000000001"
+      }
+    ],
+    "categories": [
+      {
+        "_id": "660000000000000000000201",
+        "name": "Écouteurs & Casques",
+        "slug": "ecouteurs-casques",
+        "typeId": "660000000000000000000101",
+        "image": "/uploads/multishopnews/ecouteurs-bluetooth-pro.svg",
+        "pastelColor": "#EFF6FF",
+        "ageRangeMode": "none",
+        "isActive": true,
+        "isArchived": false,
+        "createdBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000202",
+        "name": "Enceintes Bluetooth",
+        "slug": "enceintes-bluetooth",
+        "typeId": "660000000000000000000101",
+        "image": "/uploads/multishopnews/enceinte-bluetooth.svg",
+        "pastelColor": "#EFF6FF",
+        "ageRangeMode": "none",
+        "isActive": true,
+        "isArchived": false,
+        "createdBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000203",
+        "name": "Montres Connectées",
+        "slug": "montres-connectees",
+        "typeId": "660000000000000000000101",
+        "image": "/uploads/multishopnews/montre-connectee.svg",
+        "pastelColor": "#F0F9FF",
+        "ageRangeMode": "optional",
+        "isActive": true,
+        "isArchived": false,
+        "createdBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000204",
+        "name": "Cuisine & Bureau",
+        "slug": "cuisine-bureau",
+        "typeId": "660000000000000000000102",
+        "image": "/uploads/multishopnews/blender-portable.svg",
+        "pastelColor": "#ECFDF5",
+        "ageRangeMode": "none",
+        "isActive": true,
+        "isArchived": false,
+        "createdBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000205",
+        "name": "Robots & Éveil",
+        "slug": "robots-eveil",
+        "typeId": "660000000000000000000103",
+        "image": "/uploads/multishopnews/robot-educatif.svg",
+        "pastelColor": "#FFF7ED",
+        "ageRangeMode": "required",
+        "isActive": true,
+        "isArchived": false,
+        "createdBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000206",
+        "name": "Fitness & Yoga",
+        "slug": "fitness-yoga",
+        "typeId": "660000000000000000000104",
+        "image": "/uploads/multishopnews/tapis-fitness.svg",
+        "pastelColor": "#FDF2F8",
+        "ageRangeMode": "optional",
+        "isActive": true,
+        "isArchived": false,
+        "createdBy": "660000000000000000000001"
+      }
+    ],
+    "ageranges": [
+      {
+        "_id": "660000000000000000000301",
+        "label": "Enfants (3 - 6 ans)",
+        "minAge": 3,
+        "maxAge": 6,
+        "isActive": true,
+        "isArchived": false,
+        "createdBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000302",
+        "label": "Juniors (7 - 12 ans)",
+        "minAge": 7,
+        "maxAge": 12,
+        "isActive": true,
+        "isArchived": false,
+        "createdBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000303",
+        "label": "Ados & Adultes (13+)",
+        "minAge": 13,
+        "maxAge": 99,
+        "isActive": true,
+        "isArchived": false,
+        "createdBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000304",
+        "label": "Tous âges",
+        "minAge": 0,
+        "maxAge": 99,
+        "isActive": true,
+        "isArchived": false,
+        "createdBy": "660000000000000000000001"
+      }
+    ],
+    "suppliers": [
+      {
+        "_id": "660000000000000000000401",
+        "name": "Karim Ben Salah",
+        "companyOrPageName": "Tunis Tech Grossiste",
+        "phone": "+216 71 845 210",
+        "whatsapp": "+216 52 845 210",
+        "address": "Zone Industrielle Charguia II, Tunis",
+        "facebookUrl": "https://facebook.com/tunistechgrossiste",
+        "websiteUrl": "",
+        "otherLinks": "",
+        "notes": "Fournisseur principal accessoires audio TWS et montres connectées. Paiement à la réception ou chèque à 15 jours.",
+        "firstContactDate": "2026-11-12T09:00:00.000Z",
+        "status": "Confirmé",
+        "isArchived": false,
+        "createdBy": "660000000000000000000001",
+        "interactions": [
+          {
+            "_id": "660000000000000000004011",
+            "date": "2026-11-28T10:30:00.000Z",
+            "futureProductId": "660000000000000000000501",
+            "contactSource": "WhatsApp",
+            "proposedUnitPrice": 34.5,
+            "outcome": "Validée",
+            "followUpDate": null,
+            "remindBeforeHours": 4,
+            "followUpDone": true,
+            "discussionCapture": "",
+            "note": "Accord validé sur 34.500 DT/unité à partir de 30 pièces avec boîtier scellé.",
+            "userId": "660000000000000000000001",
+            "userName": "Ahmed Amine Nafti"
+          }
+        ]
+      },
+      {
+        "_id": "660000000000000000000402",
+        "name": "Houssem Trabelsi",
+        "companyOrPageName": "Sfax Electro Distribution",
+        "phone": "+216 74 210 998",
+        "whatsapp": "+216 28 210 998",
+        "address": "Route de Gabès Km 4, Sfax",
+        "facebookUrl": "",
+        "websiteUrl": "",
+        "otherLinks": "",
+        "notes": "Grossiste projecteurs LED et audio nomade. Livraison Aramex sous 48h.",
+        "firstContactDate": "2026-11-24T14:00:00.000Z",
+        "status": "En négociation",
+        "isArchived": false,
+        "createdBy": "660000000000000000000001",
+        "interactions": [
+          {
+            "_id": "660000000000000000004021",
+            "date": "2026-12-05T11:15:00.000Z",
+            "futureProductId": "660000000000000000000502",
+            "contactSource": "Téléphone",
+            "proposedUnitPrice": 112.0,
+            "outcome": "En attente de retour",
+            "followUpDate": "2026-12-06T16:00:00.000Z",
+            "remindBeforeHours": 12,
+            "followUpDone": false,
+            "discussionCapture": "",
+            "note": "Demande de remise à 105 DT pour commande initiale de 15 Mini Projecteurs LED. Le grossiste confirme cet après-midi.",
+            "userId": "660000000000000000000001",
+            "userName": "Ahmed Amine Nafti"
+          }
+        ]
+      },
+      {
+        "_id": "660000000000000000000403",
+        "name": "Sonia Gharbi",
+        "companyOrPageName": "Sahel Maison & Déco",
+        "phone": "+216 73 412 560",
+        "whatsapp": "+216 55 412 560",
+        "address": "Zone Industrielle Sidi Abdelhamid, Sousse",
+        "facebookUrl": "https://facebook.com/sahelmaisondeco",
+        "websiteUrl": "",
+        "otherLinks": "",
+        "notes": "Blenders portables, lampes LED et diffuseurs bien-être.",
+        "firstContactDate": "2026-11-18T11:00:00.000Z",
+        "status": "Confirmé",
+        "isArchived": false,
+        "createdBy": "660000000000000000000001",
+        "interactions": []
+      },
+      {
+        "_id": "660000000000000000000404",
+        "name": "Mehdi Jaziri",
+        "companyOrPageName": "Carthage Kids Wholesale",
+        "phone": "+216 79 310 440",
+        "whatsapp": "+216 24 310 440",
+        "address": "Zone Industrielle Ben Arous",
+        "facebookUrl": "",
+        "websiteUrl": "",
+        "otherLinks": "",
+        "notes": "Spécialiste jeux éducatifs et robots programmables.",
+        "firstContactDate": "2026-11-29T10:00:00.000Z",
+        "status": "Contacté",
+        "isArchived": false,
+        "createdBy": "660000000000000000000001",
+        "interactions": []
+      }
+    ],
+    "futureproducts": [
+      {
+        "_id": "660000000000000000000501",
+        "name": "Écouteurs Bluetooth Pro",
+        "mainImage": "/uploads/multishopnews/ecouteurs-bluetooth-pro.svg",
+        "extraImages": [
+          "/uploads/multishopnews/airpods-style.svg"
+        ],
+        "videos": [],
+        "description": "Écouteurs sans fil dernière génération avec boîtier de charge rapide USB-C et autonomie 30h.",
+        "discoverySource": "TikTok",
+        "customSourceLabel": "",
+        "sourceUrl": "",
+        "sourcePublisher": "@tech_tunisie_reviews",
+        "discoveryDate": "2026-11-10T09:00:00.000Z",
+        "notes": "Très forte demande sur Facebook et TikTok Tunisie.",
+        "priority": "Haute",
+        "status": "Converti en produit",
+        "typeId": "660000000000000000000101",
+        "categoryId": "660000000000000000000201",
+        "ageRangeId": null,
+        "storeDecision": "Oui",
+        "convertedProductId": "660000000000000000000701",
+        "isArchived": false,
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000502",
+        "name": "Mini Projecteur LED Portable HD",
+        "mainImage": "/uploads/multishopnews/lampe-bureau-led.svg",
+        "extraImages": [],
+        "videos": [],
+        "description": "Mini vidéoprojecteur Wi-Fi / HDMI compact pour films à la maison et présentations.",
+        "discoverySource": "Facebook",
+        "customSourceLabel": "",
+        "sourceUrl": "",
+        "sourcePublisher": "Ads Tunisie Trend",
+        "discoveryDate": "2026-12-01T10:00:00.000Z",
+        "notes": "En attente de confirmation tarifaire finale à 105 DT avec Sfax Electro Distribution.",
+        "priority": "Urgente",
+        "status": "En négociation",
+        "typeId": "660000000000000000000101",
+        "categoryId": "660000000000000000000202",
+        "ageRangeId": null,
+        "storeDecision": "Oui",
+        "convertedProductId": null,
+        "isArchived": false,
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000503",
+        "name": "Montre Connectée AMOLED Fit",
+        "mainImage": "/uploads/multishopnews/montre-connectee.svg",
+        "extraImages": [],
+        "videos": [],
+        "description": "Montre connectée écran AMOLED étanche IP68, appels Bluetooth et suivi sportif complet.",
+        "discoverySource": "Instagram",
+        "customSourceLabel": "",
+        "sourceUrl": "",
+        "sourcePublisher": "@gadget_tn",
+        "discoveryDate": "2026-11-15T12:00:00.000Z",
+        "notes": "Converti au catalogue et réapprovisionnement en attente.",
+        "priority": "Haute",
+        "status": "Converti en produit",
+        "typeId": "660000000000000000000101",
+        "categoryId": "660000000000000000000203",
+        "ageRangeId": "660000000000000000000303",
+        "storeDecision": "Oui",
+        "convertedProductId": "660000000000000000000705",
+        "isArchived": false,
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000504",
+        "name": "Diffuseur d’Huiles Essentielles LED",
+        "mainImage": "/uploads/multishopnews/blender-portable.svg",
+        "extraImages": [],
+        "videos": [],
+        "description": "Humidificateur ultrasonique effet bois 300ml avec minuterie et éclairage d’ambiance.",
+        "discoverySource": "Grossiste",
+        "customSourceLabel": "",
+        "sourceUrl": "",
+        "sourcePublisher": "Catalogue Sahel Maison",
+        "discoveryDate": "2026-12-03T15:30:00.000Z",
+        "notes": "Bonne marge potentielle pour les coffrets cadeaux d'hiver.",
+        "priority": "Normale",
+        "status": "Offre disponible",
+        "typeId": "660000000000000000000102",
+        "categoryId": "660000000000000000000204",
+        "ageRangeId": null,
+        "storeDecision": "À décider",
+        "convertedProductId": null,
+        "isArchived": false,
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      }
+    ],
+    "supplieroffers": [
+      {
+        "_id": "660000000000000000000601",
+        "futureProductId": "660000000000000000000501",
+        "supplierId": "660000000000000000000401",
+        "unitPrice": 34.5,
+        "minOrderQty": 20,
+        "tierPricing": [
+          { "minQty": 20, "unitPrice": 36.0 },
+          { "minQty": 30, "unitPrice": 34.5 },
+          { "minQty": 60, "unitPrice": 32.0 }
+        ],
+        "desiredQty": 35,
+        "transportFee": 10,
+        "extraFees": 5,
+        "offerDate": "2026-11-28T10:30:00.000Z",
+        "status": "Retenue",
+        "paymentTerms": "Paiement à la livraison",
+        "estimatedLeadDays": 2,
+        "discussionCapture": "",
+        "notes": "Offre retenue pour lancement boutique.",
+        "priceHistory": [
+          {
+            "unitPrice": 36.5,
+            "transportFee": 12,
+            "extraFees": 5,
+            "changedAt": "2026-11-26T10:00:00.000Z",
+            "changedByName": "Ahmed Amine Nafti",
+            "note": "Première offre Tunis Tech"
+          },
+          {
+            "unitPrice": 34.5,
+            "transportFee": 10,
+            "extraFees": 5,
+            "changedAt": "2026-11-28T10:30:00.000Z",
+            "changedByName": "Ahmed Amine Nafti",
+            "note": "Remise négociée pour 35 unités"
+          }
+        ],
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000602",
+        "futureProductId": "660000000000000000000502",
+        "supplierId": "660000000000000000000402",
+        "unitPrice": 112.0,
+        "minOrderQty": 10,
+        "tierPricing": [
+          { "minQty": 10, "unitPrice": 115.0 },
+          { "minQty": 15, "unitPrice": 112.0 },
+          { "minQty": 30, "unitPrice": 105.0 }
+        ],
+        "desiredQty": 15,
+        "transportFee": 18,
+        "extraFees": 0,
+        "offerDate": "2026-12-05T11:15:00.000Z",
+        "status": "En négociation",
+        "paymentTerms": "50% avance, solde à la réception",
+        "estimatedLeadDays": 3,
+        "discussionCapture": "",
+        "notes": "Objectif : obtenir 105 DT dès 15 unités.",
+        "priceHistory": [
+          {
+            "unitPrice": 118.0,
+            "transportFee": 20,
+            "extraFees": 0,
+            "changedAt": "2026-12-02T09:00:00.000Z",
+            "changedByName": "Ahmed Amine Nafti",
+            "note": "Tarif initial Sfax Electro"
+          },
+          {
+            "unitPrice": 112.0,
+            "transportFee": 18,
+            "extraFees": 0,
+            "changedAt": "2026-12-05T11:15:00.000Z",
+            "changedByName": "Ahmed Amine Nafti",
+            "note": "Nouvelle proposition intermédiaire"
+          }
+        ],
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000603",
+        "futureProductId": "660000000000000000000502",
+        "supplierId": "660000000000000000000401",
+        "unitPrice": 118.5,
+        "minOrderQty": 10,
+        "tierPricing": [
+          { "minQty": 10, "unitPrice": 118.5 }
+        ],
+        "desiredQty": 15,
+        "transportFee": 10,
+        "extraFees": 0,
+        "offerDate": "2026-12-03T16:00:00.000Z",
+        "status": "Active",
+        "paymentTerms": "Paiement comptant",
+        "estimatedLeadDays": 1,
+        "discussionCapture": "",
+        "notes": "Livraison plus rapide depuis Tunis mais prix unitaire supérieur.",
+        "priceHistory": [],
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000604",
+        "futureProductId": "660000000000000000000504",
+        "supplierId": "660000000000000000000403",
+        "unitPrice": 26.5,
+        "minOrderQty": 20,
+        "tierPricing": [
+          { "minQty": 20, "unitPrice": 26.5 },
+          { "minQty": 50, "unitPrice": 24.0 }
+        ],
+        "desiredQty": 25,
+        "transportFee": 12,
+        "extraFees": 0,
+        "offerDate": "2026-12-04T09:40:00.000Z",
+        "status": "Active",
+        "paymentTerms": "À la réception",
+        "estimatedLeadDays": 2,
+        "discussionCapture": "",
+        "notes": "Échantillon validé par photo.",
+        "priceHistory": [],
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      }
+    ],
+    "purchaseorders": [
+      {
+        "_id": "660000000000000000000651",
+        "orderNumber": "ACH-2026-001",
+        "futureProductId": "660000000000000000000501",
+        "offerId": "660000000000000000000601",
+        "supplierId": "660000000000000000000401",
+        "quantity": 30,
+        "receivedQuantity": 30,
+        "unitPrice": 34.5,
+        "extraFees": 15,
+        "totalEstimatedCost": 1050,
+        "orderDate": "2026-11-29T09:00:00.000Z",
+        "expectedDeliveryDate": "2026-12-01T12:00:00.000Z",
+        "orderStatus": "Reçu",
+        "paymentStatus": "Payé",
+        "customPaymentStatus": "",
+        "linkedProductId": "660000000000000000000701",
+        "stockPendingSynced": 0,
+        "stockReceivedSynced": 30,
+        "notes": "Réception complète et conforme à Charguia II.",
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000652",
+        "orderNumber": "ACH-2026-002",
+        "futureProductId": "660000000000000000000503",
+        "offerId": null,
+        "supplierId": "660000000000000000000401",
+        "quantity": 10,
+        "receivedQuantity": 10,
+        "unitPrice": 68.0,
+        "extraFees": 10,
+        "totalEstimatedCost": 690,
+        "orderDate": "2026-11-30T11:00:00.000Z",
+        "expectedDeliveryDate": "2026-12-02T12:00:00.000Z",
+        "orderStatus": "Reçu",
+        "paymentStatus": "Payé",
+        "customPaymentStatus": "",
+        "linkedProductId": "660000000000000000000705",
+        "stockPendingSynced": 0,
+        "stockReceivedSynced": 10,
+        "notes": "Premier lot de lancement AMOLED Fit.",
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000653",
+        "orderNumber": "ACH-2026-003",
+        "futureProductId": "660000000000000000000503",
+        "offerId": null,
+        "supplierId": "660000000000000000000401",
+        "quantity": 15,
+        "receivedQuantity": 0,
+        "unitPrice": 66.5,
+        "extraFees": 12,
+        "totalEstimatedCost": 1009.5,
+        "orderDate": "2026-12-05T14:00:00.000Z",
+        "expectedDeliveryDate": "2026-12-08T12:00:00.000Z",
+        "orderStatus": "En attente",
+        "paymentStatus": "Partiellement payé",
+        "customPaymentStatus": "",
+        "linkedProductId": "660000000000000000000705",
+        "stockPendingSynced": 15,
+        "stockReceivedSynced": 0,
+        "notes": "Réapprovisionnement en transit vers notre dépôt Tunis.",
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      }
+    ],
+    "products": [
+      {
+        "_id": "660000000000000000000701",
+        "name": "Écouteurs Bluetooth Pro",
+        "reference": "MS-AUD-001",
+        "sku": "SKU-TWS-PRO1",
+        "images": [
+          "/uploads/multishopnews/ecouteurs-bluetooth-pro.svg",
+          "/uploads/multishopnews/airpods-style.svg"
+        ],
+        "shortDescription": "Son immersif haute fidélité, réduction de bruit passive, autonomie jusqu'à 30h et design ergonomique.",
+        "description": "Profitez d’un son cristallin et d’une liberté totale avec ces écouteurs Bluetooth de dernière génération.\n\nConçus pour offrir une expérience audio exceptionnelle, ils sont parfaits pour le travail, les appels clairs, le sport et vos moments de détente au quotidien.",
+        "posterImage": "/uploads/multishopnews/affiche-audio-pro.svg",
+        "highlights": [
+          "Son stéréo haute qualité avec basses profondes",
+          "Autonomie totale jusqu’à 30h avec boîtier USB-C",
+          "Design confortable, léger et résistant aux éclaboussures",
+          "Connexion instantanée Bluetooth 5.3 iOS & Android"
+        ],
+        "videoUrl": "",
+        "faqs": [
+          {
+            "question": "Quelle est l’autonomie réelle avec le boîtier de charge ?",
+            "answer": "Chaque charge offre 5 à 6 heures d’écoute continue, et le boîtier permet 4 recharges complètes soit jusqu’à 30 heures au total."
+          },
+          {
+            "question": "Sont-ils compatibles avec iPhone et tous les téléphones Android ?",
+            "answer": "Oui, grâce au Bluetooth 5.3 universel, ils s’appairent immédiatement avec iOS, Android, tablettes et ordinateurs portables."
+          },
+          {
+            "question": "Comment se passe le paiement et la vérification à la livraison ?",
+            "answer": "Vous payez en espèces directement au livreur à la réception de votre commande partout en Tunisie (24h à 72h ouvrables)."
+          }
+        ],
+        "similarProductIds": [
+          "660000000000000000000702",
+          "660000000000000000000703",
+          "660000000000000000000704",
+          "660000000000000000000705"
+        ],
+        "typeId": "660000000000000000000101",
+        "categoryId": "660000000000000000000201",
+        "ageRangeId": null,
+        "futureProductId": "660000000000000000000501",
+        "mainSupplierId": "660000000000000000000401",
+        "supplierHistory": [
+          {
+            "supplierId": "660000000000000000000401",
+            "purchaseOrderId": "660000000000000000000651",
+            "unitPrice": 34.5,
+            "date": "2026-12-01T12:00:00.000Z"
+          }
+        ],
+        "purchasePrice": 34.5,
+        "transportFeePerUnit": 0.333,
+        "extraFeePerUnit": 0.167,
+        "estimatedCost": 35.7,
+        "forecastPrice": 53.55,
+        "minAllowedPrice": 43.554,
+        "storePrice": 59.9,
+        "promoOldPrice": 79.9,
+        "isHotPromo": true,
+        "stockAvailable": 28,
+        "stockReserved": 1,
+        "stockPending": 0,
+        "stockMinimum": 6,
+        "allowNegativeStock": false,
+        "status": "Actif",
+        "visibleInStore": true,
+        "notes": "Produit phare audio — forte rotation.",
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000702",
+        "name": "Casque Bluetooth Studio",
+        "reference": "MS-AUD-002",
+        "sku": "SKU-CASQ-ST2",
+        "images": [
+          "/uploads/multishopnews/casque-bluetooth-studio.svg"
+        ],
+        "shortDescription": "Coussinets confort mémoire de forme, basses profondes et mode filaire AUX inclus.",
+        "description": "Casque circum-auriculaire pliable idéal pour le télétravail, les études et le gaming nomade. Offre une isolation passive efficace et jusqu’à 40 heures d’écoute sans fil.",
+        "posterImage": "",
+        "highlights": [
+          "Arceau réglable et coussinets ultra doux",
+          "Microphone HD intégré pour appels nets",
+          "Port Jack 3.5mm + recharge rapide USB-C"
+        ],
+        "videoUrl": "",
+        "faqs": [
+          {
+            "question": "Peut-on l’utiliser avec un câble si la batterie est vide ?",
+            "answer": "Oui, un câble audio Jack 3.5mm est fourni dans la boîte pour continuer l’écoute en filaire à tout moment."
+          },
+          {
+            "question": "Est-il confortable pour de longues sessions ?",
+            "answer": "Ses coussinets enveloppants à mousse souple réduisent la pression sur les oreilles même après plusieurs heures."
+          }
+        ],
+        "similarProductIds": [
+          "660000000000000000000701",
+          "660000000000000000000703",
+          "660000000000000000000704"
+        ],
+        "typeId": "660000000000000000000101",
+        "categoryId": "660000000000000000000201",
+        "ageRangeId": null,
+        "futureProductId": null,
+        "mainSupplierId": "660000000000000000000401",
+        "supplierHistory": [],
+        "purchasePrice": 41.0,
+        "transportFeePerUnit": 0.5,
+        "extraFeePerUnit": 0.2,
+        "estimatedCost": 42.534,
+        "forecastPrice": 63.801,
+        "minAllowedPrice": 51.891,
+        "storePrice": 69.9,
+        "promoOldPrice": 89.0,
+        "isHotPromo": true,
+        "stockAvailable": 16,
+        "stockReserved": 0,
+        "stockPending": 0,
+        "stockMinimum": 5,
+        "allowNegativeStock": false,
+        "status": "Actif",
+        "visibleInStore": true,
+        "notes": "",
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000703",
+        "name": "Enceinte Bluetooth Portable",
+        "reference": "MS-AUD-003",
+        "sku": "SKU-SPK-BT3",
+        "images": [
+          "/uploads/multishopnews/enceinte-bluetooth.svg"
+        ],
+        "shortDescription": "Enceinte puissante 20W résistante aux projections d'eau avec lecteur USB & carte TF.",
+        "description": "Emportez votre musique partout grâce à cette enceinte Bluetooth compacte dotée de doubles radiateurs de basses et d’une dragonne de transport robuste.",
+        "posterImage": "",
+        "highlights": [
+          "Puissance stéréo 20W claire sans saturation",
+          "Modes Bluetooth, clé USB, carte microSD et AUX",
+          "Autonomie 12 heures en lecture continue"
+        ],
+        "videoUrl": "",
+        "faqs": [
+          {
+            "question": "Résiste-t-elle aux sorties en plein air ?",
+            "answer": "Oui, son revêtement tissé résiste aux projections d'eau (IPX5), parfait pour la terrasse, la plage ou les sorties."
+          }
+        ],
+        "similarProductIds": [
+          "660000000000000000000701",
+          "660000000000000000000702",
+          "660000000000000000000704"
+        ],
+        "typeId": "660000000000000000000101",
+        "categoryId": "660000000000000000000202",
+        "ageRangeId": null,
+        "futureProductId": null,
+        "mainSupplierId": "660000000000000000000402",
+        "supplierHistory": [],
+        "purchasePrice": 29.0,
+        "transportFeePerUnit": 0.4,
+        "extraFeePerUnit": 0.1,
+        "estimatedCost": 30.09,
+        "forecastPrice": 45.135,
+        "minAllowedPrice": 36.71,
+        "storePrice": 49.9,
+        "promoOldPrice": null,
+        "isHotPromo": false,
+        "stockAvailable": 22,
+        "stockReserved": 0,
+        "stockPending": 0,
+        "stockMinimum": 5,
+        "allowNegativeStock": false,
+        "status": "Actif",
+        "visibleInStore": true,
+        "notes": "",
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000704",
+        "name": "AirPods Style TWS",
+        "reference": "MS-AUD-004",
+        "sku": "SKU-TWS-AIR4",
+        "images": [
+          "/uploads/multishopnews/airpods-style.svg"
+        ],
+        "shortDescription": "Format ultra-compact sans embout intra-auriculaire, commandes tactiles et micro double.",
+        "description": "Idéal pour ceux qui préfèrent un port semi-intra léger et discret au quotidien. Appairage automatique dès l’ouverture du boîtier.",
+        "posterImage": "",
+        "highlights": [
+          "Port semi-intra ultra léger (3.8g par oreillette)",
+          "Commandes tactiles lecture / pause / appel",
+          "Boîtier magnétique compact format poche"
+        ],
+        "videoUrl": "",
+        "faqs": [
+          {
+            "question": "Peut-on utiliser un seul écouteur indépendamment ?",
+            "answer": "Oui, l’écouteur gauche ou droit fonctionne individuellement pour vos appels en voiture ou au bureau."
+          }
+        ],
+        "similarProductIds": [
+          "660000000000000000000701",
+          "660000000000000000000702",
+          "660000000000000000000703"
+        ],
+        "typeId": "660000000000000000000101",
+        "categoryId": "660000000000000000000201",
+        "ageRangeId": null,
+        "futureProductId": null,
+        "mainSupplierId": "660000000000000000000401",
+        "supplierHistory": [],
+        "purchasePrice": 40.0,
+        "transportFeePerUnit": 0.4,
+        "extraFeePerUnit": 0.2,
+        "estimatedCost": 41.412,
+        "forecastPrice": 62.118,
+        "minAllowedPrice": 50.523,
+        "storePrice": 69.9,
+        "promoOldPrice": 84.9,
+        "isHotPromo": true,
+        "stockAvailable": 14,
+        "stockReserved": 0,
+        "stockPending": 0,
+        "stockMinimum": 5,
+        "allowNegativeStock": false,
+        "status": "Actif",
+        "visibleInStore": true,
+        "notes": "",
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000705",
+        "name": "Montre Connectée AMOLED Fit",
+        "reference": "MS-WTC-005",
+        "sku": "SKU-WTC-AMO5",
+        "images": [
+          "/uploads/multishopnews/montre-connectee.svg"
+        ],
+        "shortDescription": "Écran AMOLED lumineux, appels Bluetooth au poignet, notifications et +100 modes sport.",
+        "description": "Suivez votre activité physique, votre sommeil et recevez vos appels et notifications WhatsApp directement au poignet. Bracelet silicone confortable interchangeable.",
+        "posterImage": "",
+        "highlights": [
+          "Écran AMOLED 1.85\" haute luminosité",
+          "Appels Bluetooth & notifications messages",
+          "Autonomie 7 jours et étanchéité IP68"
+        ],
+        "videoUrl": "",
+        "faqs": [
+          {
+            "question": "Peut-on passer et recevoir des appels depuis la montre ?",
+            "answer": "Oui, elle intègre un haut-parleur et un microphone pour répondre à vos appels directement au poignet."
+          }
+        ],
+        "similarProductIds": [
+          "660000000000000000000701",
+          "660000000000000000000708"
+        ],
+        "typeId": "660000000000000000000101",
+        "categoryId": "660000000000000000000203",
+        "ageRangeId": "660000000000000000000303",
+        "futureProductId": "660000000000000000000503",
+        "mainSupplierId": "660000000000000000000401",
+        "supplierHistory": [
+          {
+            "supplierId": "660000000000000000000401",
+            "purchaseOrderId": "660000000000000000000652",
+            "unitPrice": 68.0,
+            "date": "2026-12-02T12:00:00.000Z"
+          }
+        ],
+        "purchasePrice": 68.0,
+        "transportFeePerUnit": 0.8,
+        "extraFeePerUnit": 0.2,
+        "estimatedCost": 70.38,
+        "forecastPrice": 105.57,
+        "minAllowedPrice": 85.864,
+        "storePrice": 119.0,
+        "promoOldPrice": 149.0,
+        "isHotPromo": true,
+        "stockAvailable": 9,
+        "stockReserved": 0,
+        "stockPending": 15,
+        "stockMinimum": 5,
+        "allowNegativeStock": false,
+        "status": "Actif",
+        "visibleInStore": true,
+        "notes": "Réapprovisionnement de 15 unités attendu (ACH-2026-003).",
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000706",
+        "name": "Blender Portable USB 6 Lames",
+        "reference": "MS-HOM-006",
+        "sku": "SKU-BLD-USB6",
+        "images": [
+          "/uploads/multishopnews/blender-portable.svg"
+        ],
+        "shortDescription": "Préparez vos smoothies frais et jus vitaminés partout au bureau, au sport ou en voyage.",
+        "description": "Mini mixeur rechargeable sans fil doté de 6 lames en acier inoxydable 304 et d’un bol sans BPA de 420 ml facile à nettoyer.",
+        "posterImage": "",
+        "highlights": [
+          "6 lames inox puissantes pour fruits & glaçons pilés",
+          "Recharge USB-C pratique (jusqu’à 15 préparations)",
+          "Capteur de sécurité magnétique sur le couvercle"
+        ],
+        "videoUrl": "",
+        "faqs": [
+          {
+            "question": "Comment nettoyer le blender après utilisation ?",
+            "answer": "Ajoutez un peu d’eau tiède avec une goutte de liquide vaisselle et lancez le mixeur 10 secondes puis rincez."
+          }
+        ],
+        "similarProductIds": [
+          "660000000000000000000709",
+          "660000000000000000000708"
+        ],
+        "typeId": "660000000000000000000102",
+        "categoryId": "660000000000000000000204",
+        "ageRangeId": null,
+        "futureProductId": null,
+        "mainSupplierId": "660000000000000000000403",
+        "supplierHistory": [],
+        "purchasePrice": 25.0,
+        "transportFeePerUnit": 0.6,
+        "extraFeePerUnit": 0,
+        "estimatedCost": 25.984,
+        "forecastPrice": 37.677,
+        "minAllowedPrice": 31.181,
+        "storePrice": 44.5,
+        "promoOldPrice": null,
+        "isHotPromo": false,
+        "stockAvailable": 19,
+        "stockReserved": 0,
+        "stockPending": 0,
+        "stockMinimum": 5,
+        "allowNegativeStock": false,
+        "status": "Actif",
+        "visibleInStore": true,
+        "notes": "",
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000707",
+        "name": "Robot Éducatif Interactif",
+        "reference": "MS-KID-007",
+        "sku": "SKU-KID-ROB7",
+        "images": [
+          "/uploads/multishopnews/robot-educatif.svg"
+        ],
+        "shortDescription": "Robot programmable ludique avec effets sonores, détection d'obstacles et télécommande.",
+        "description": "Stimule la créativité et l’éveil logique des enfants de 7 à 12 ans grâce à ses séquences de mouvements programmables, musiques éducatives et capteurs gestuels.",
+        "posterImage": "",
+        "highlights": [
+          "Contrôle par télécommande et gestes de la main",
+          "Mode apprentissage programmation jusqu'à 50 actions",
+          "Batterie rechargeable incluse (câble USB)"
+        ],
+        "videoUrl": "",
+        "faqs": [
+          {
+            "question": "À partir de quel âge ce robot est-il recommandé ?",
+            "answer": "Il est idéal pour les enfants de 7 à 12 ans grâce à ses touches simples et sécurisées sans petites pièces détachables."
+          }
+        ],
+        "similarProductIds": [
+          "660000000000000000000709"
+        ],
+        "typeId": "660000000000000000000103",
+        "categoryId": "660000000000000000000205",
+        "ageRangeId": "660000000000000000000302",
+        "futureProductId": null,
+        "mainSupplierId": "660000000000000000000404",
+        "supplierHistory": [],
+        "purchasePrice": 44.0,
+        "transportFeePerUnit": 0.8,
+        "extraFeePerUnit": 0.2,
+        "estimatedCost": 45.9,
+        "forecastPrice": 71.145,
+        "minAllowedPrice": 57.375,
+        "storePrice": 78.0,
+        "promoOldPrice": 95.0,
+        "isHotPromo": true,
+        "stockAvailable": 4,
+        "stockReserved": 0,
+        "stockPending": 0,
+        "stockMinimum": 5,
+        "allowNegativeStock": false,
+        "status": "Actif",
+        "visibleInStore": true,
+        "notes": "Stock bas (4 <= seuil min 5) — penser à recommander chez Carthage Kids.",
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000708",
+        "name": "Tapis de Fitness Antidérapant",
+        "reference": "MS-SPT-008",
+        "sku": "SKU-SPT-MAT8",
+        "images": [
+          "/uploads/multishopnews/tapis-fitness.svg"
+        ],
+        "shortDescription": "Tapis haute densité 10mm avec sangle de transport pour yoga, gainage et sport à la maison.",
+        "description": "Amorti optimal pour protéger vos articulations lors des séances de fitness, pilates, yoga ou rééducation à domicile.",
+        "posterImage": "",
+        "highlights": [
+          "Épaisseur confort 10mm haute densité TPE",
+          "Double face texturée antidérapante",
+          "Livré avec sangle de transport légère"
+        ],
+        "videoUrl": "",
+        "faqs": [
+          {
+            "question": "Quelles sont les dimensions exactes du tapis ?",
+            "answer": "Le tapis mesure 183 cm de longueur par 61 cm de largeur avec une épaisseur confortable de 10 mm."
+          }
+        ],
+        "similarProductIds": [
+          "660000000000000000000705",
+          "660000000000000000000706"
+        ],
+        "typeId": "660000000000000000000104",
+        "categoryId": "660000000000000000000206",
+        "ageRangeId": "660000000000000000000304",
+        "futureProductId": null,
+        "mainSupplierId": "660000000000000000000403",
+        "supplierHistory": [],
+        "purchasePrice": 22.0,
+        "transportFeePerUnit": 1.0,
+        "extraFeePerUnit": 0,
+        "estimatedCost": 23.23,
+        "forecastPrice": 32.522,
+        "minAllowedPrice": 27.411,
+        "storePrice": 39.9,
+        "promoOldPrice": null,
+        "isHotPromo": false,
+        "stockAvailable": 24,
+        "stockReserved": 0,
+        "stockPending": 0,
+        "stockMinimum": 5,
+        "allowNegativeStock": false,
+        "status": "Actif",
+        "visibleInStore": true,
+        "notes": "",
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000709",
+        "name": "Lampe de Bureau LED Tactile",
+        "reference": "MS-HOM-009",
+        "sku": "SKU-HOM-LMP9",
+        "images": [
+          "/uploads/multishopnews/lampe-bureau-led.svg"
+        ],
+        "shortDescription": "3 températures d'éclairage anti-scintillement, variateur tactile et bras orientable.",
+        "description": "Éclairez votre espace de travail ou de lecture sans fatigue visuelle grâce à ses 3 modes (chaud, neutre, blanc froid) et son variateur progressif.",
+        "posterImage": "",
+        "highlights": [
+          "Protection oculaire sans scintillement",
+          "Variateur tactile 5 niveaux de luminosité",
+          "Port USB intégré pour recharger votre smartphone"
+        ],
+        "videoUrl": "",
+        "faqs": [
+          {
+            "question": "Fonctionne-t-elle sur batterie ou sur secteur ?",
+            "answer": "Elle fonctionne en continu via câble USB fourni (sur adaptateur secteur, PC ou powerbank) et possède une batterie secours de 3h."
+          }
+        ],
+        "similarProductIds": [
+          "660000000000000000000706",
+          "660000000000000000000707"
+        ],
+        "typeId": "660000000000000000000102",
+        "categoryId": "660000000000000000000204",
+        "ageRangeId": null,
+        "futureProductId": null,
+        "mainSupplierId": "660000000000000000000403",
+        "supplierHistory": [],
+        "purchasePrice": 31.0,
+        "transportFeePerUnit": 0.5,
+        "extraFeePerUnit": 0,
+        "estimatedCost": 31.973,
+        "forecastPrice": 46.361,
+        "minAllowedPrice": 38.368,
+        "storePrice": 54.0,
+        "promoOldPrice": 64.0,
+        "isHotPromo": false,
+        "stockAvailable": 12,
+        "stockReserved": 0,
+        "stockPending": 0,
+        "stockMinimum": 4,
+        "allowNegativeStock": false,
+        "status": "Actif",
+        "visibleInStore": true,
+        "notes": "",
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      }
+    ],
+    "stockmovements": [
+      {
+        "_id": "660000000000000000000801",
+        "productId": "660000000000000000000701",
+        "quantity": 30,
+        "previousAvailable": 0,
+        "newAvailable": 30,
+        "type": "Entrée",
+        "reason": "Réception commande fournisseur ACH-2026-001",
+        "referenceType": "PurchaseOrder",
+        "referenceId": "660000000000000000000651",
+        "referenceLabel": "ACH-2026-001",
+        "userId": "660000000000000000000001",
+        "userName": "Ahmed Amine Nafti"
+      },
+      {
+        "_id": "660000000000000000000802",
+        "productId": "660000000000000000000701",
+        "quantity": -1,
+        "previousAvailable": 30,
+        "newAvailable": 29,
+        "type": "Réservation",
+        "reason": "Réservation commande CMD-2026-102",
+        "referenceType": "StoreOrder",
+        "referenceId": "660000000000000000001202",
+        "referenceLabel": "CMD-2026-102",
+        "userId": "660000000000000000000001",
+        "userName": "Ahmed Amine Nafti"
+      },
+      {
+        "_id": "660000000000000000000803",
+        "productId": "660000000000000000000701",
+        "quantity": -1,
+        "previousAvailable": 29,
+        "newAvailable": 28,
+        "type": "Vente",
+        "reason": "Livraison client commande CMD-2026-101",
+        "referenceType": "StoreOrder",
+        "referenceId": "660000000000000000001201",
+        "referenceLabel": "CMD-2026-101",
+        "userId": "660000000000000000000001",
+        "userName": "Ahmed Amine Nafti"
+      },
+      {
+        "_id": "660000000000000000000804",
+        "productId": "660000000000000000000705",
+        "quantity": 10,
+        "previousAvailable": 0,
+        "newAvailable": 10,
+        "type": "Entrée",
+        "reason": "Réception commande fournisseur ACH-2026-002",
+        "referenceType": "PurchaseOrder",
+        "referenceId": "660000000000000000000652",
+        "referenceLabel": "ACH-2026-002",
+        "userId": "660000000000000000000001",
+        "userName": "Ahmed Amine Nafti"
+      },
+      {
+        "_id": "660000000000000000000805",
+        "productId": "660000000000000000000705",
+        "quantity": -1,
+        "previousAvailable": 10,
+        "newAvailable": 9,
+        "type": "Vente",
+        "reason": "Vente prospection VNT-2026-001",
+        "referenceType": "Sale",
+        "referenceId": "660000000000000000001101",
+        "referenceLabel": "VNT-2026-001",
+        "userId": "660000000000000000000001",
+        "userName": "Ahmed Amine Nafti"
+      }
+    ],
+    "packs": [
+      {
+        "_id": "660000000000000000000901",
+        "name": "Pack Audio Duo (Écouteurs Pro + Enceinte)",
+        "reference": "PACK-AUD-01",
+        "description": "Le duo audio parfait pour écouter votre musique seul avec les Écouteurs Bluetooth Pro ou entre amis avec l'Enceinte Portable 20W.",
+        "images": [
+          "/uploads/multishopnews/pack-audio-duo.svg"
+        ],
+        "items": [
+          {
+            "productId": "660000000000000000000701",
+            "quantity": 1
+          },
+          {
+            "productId": "660000000000000000000703",
+            "quantity": 1
+          }
+        ],
+        "usePreassembledStock": false,
+        "preassembledStock": 0,
+        "storePrice": 98.0,
+        "promoOldPrice": 109.8,
+        "status": "Actif",
+        "visibleInStore": true,
+        "notes": "Remise pack attractive pour augmentation du panier moyen.",
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000000902",
+        "name": "Pack Sport & Vitalité (Montre + Tapis + Blender)",
+        "reference": "PACK-SPT-02",
+        "description": "Tout l'essentiel pour vos séances de sport et vos smoothies frais : Montre Connectée AMOLED Fit, Tapis de Fitness 10mm et Blender Portable USB.",
+        "images": [
+          "/uploads/multishopnews/montre-connectee.svg",
+          "/uploads/multishopnews/tapis-fitness.svg",
+          "/uploads/multishopnews/blender-portable.svg"
+        ],
+        "items": [
+          {
+            "productId": "660000000000000000000705",
+            "quantity": 1
+          },
+          {
+            "productId": "660000000000000000000708",
+            "quantity": 1
+          },
+          {
+            "productId": "660000000000000000000706",
+            "quantity": 1
+          }
+        ],
+        "usePreassembledStock": false,
+        "preassembledStock": 0,
+        "storePrice": 184.0,
+        "promoOldPrice": 203.4,
+        "status": "Actif",
+        "visibleInStore": true,
+        "notes": "Lot sport complet avec économie immédiate de 19.400 DT.",
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      }
+    ],
+    "prospectclients": [
+      {
+        "_id": "660000000000000000001001",
+        "name": "Yassine Khelifi (Boutique El Menzah)",
+        "phone": "58221490",
+        "whatsapp": "58221490",
+        "source": "Facebook",
+        "notes": "Gérant d'une boutique accessoires téléphonie à El Menzah 6, intéressé par achats de 5 à 10 pièces.",
+        "status": "Intéressé",
+        "assignedTo": "660000000000000000000001",
+        "isArchived": false,
+        "createdBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000001002",
+        "name": "Meriem Bouazizi",
+        "phone": "22984310",
+        "whatsapp": "22984310",
+        "source": "Instagram",
+        "notes": "Cliente fidèle sur Tunis Centre.",
+        "status": "Client régulier",
+        "assignedTo": "660000000000000000000001",
+        "isArchived": false,
+        "createdBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000001003",
+        "name": "Skander Mansouri (Salle FitZone)",
+        "phone": "94330118",
+        "whatsapp": "94330118",
+        "source": "WhatsApp",
+        "notes": "Souhaite équiper son club avec 10 tapis de fitness et blenders.",
+        "status": "Contacté",
+        "assignedTo": "660000000000000000000001",
+        "isArchived": false,
+        "createdBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000001004",
+        "name": "Ines Haddad",
+        "phone": "50712840",
+        "whatsapp": "50712840",
+        "source": "TikTok",
+        "notes": "Demande d'information sur le Robot Éducatif pour cadeau.",
+        "status": "Nouveau",
+        "assignedTo": "660000000000000000000001",
+        "isArchived": false,
+        "createdBy": "660000000000000000000001"
+      }
+    ],
+    "interactions": [
+      {
+        "_id": "660000000000000000001051",
+        "clientId": "660000000000000000001001",
+        "targetType": "product",
+        "productId": "660000000000000000000701",
+        "packId": null,
+        "date": "2026-12-05T15:00:00.000Z",
+        "time": "15:00",
+        "quantity": 6,
+        "proposedUnitPrice": 52.0,
+        "hasDiscount": true,
+        "discountAmount": 7.9,
+        "finalProposedUnitPrice": 52.0,
+        "minAllowedPriceAtTime": 43.554,
+        "belowMinWarning": false,
+        "superAdminExceptionApproved": false,
+        "superAdminExceptionBy": null,
+        "superAdminExceptionNote": "",
+        "status": "Prix proposé",
+        "contactSource": "WhatsApp",
+        "discussionCapture": "",
+        "notes": "Tarif semi-gros proposé à 52 DT/unité pour 6 pièces (marge préservée au-dessus du prix minimum 43.554 DT). Confirmation attendue.",
+        "nextContactDate": "2026-12-06T17:00:00.000Z",
+        "remindBeforeHours": 6,
+        "collaboratorId": "660000000000000000000001",
+        "collaboratorName": "Ahmed Amine Nafti",
+        "convertedSaleId": null
+      },
+      {
+        "_id": "660000000000000000001052",
+        "clientId": "660000000000000000001002",
+        "targetType": "product",
+        "productId": "660000000000000000000705",
+        "packId": null,
+        "date": "2026-12-04T11:30:00.000Z",
+        "time": "11:30",
+        "quantity": 1,
+        "proposedUnitPrice": 119.0,
+        "hasDiscount": false,
+        "discountAmount": 0,
+        "finalProposedUnitPrice": 119.0,
+        "minAllowedPriceAtTime": 85.864,
+        "belowMinWarning": false,
+        "superAdminExceptionApproved": false,
+        "superAdminExceptionBy": null,
+        "superAdminExceptionNote": "",
+        "status": "Vente confirmée",
+        "contactSource": "Instagram",
+        "discussionCapture": "",
+        "notes": "Validée directement par message Instagram.",
+        "nextContactDate": null,
+        "remindBeforeHours": 4,
+        "collaboratorId": "660000000000000000000001",
+        "collaboratorName": "Ahmed Amine Nafti",
+        "convertedSaleId": "660000000000000000001101"
+      },
+      {
+        "_id": "660000000000000000001053",
+        "clientId": "660000000000000000001003",
+        "targetType": "pack",
+        "productId": null,
+        "packId": "660000000000000000000902",
+        "date": "2026-12-03T16:00:00.000Z",
+        "time": "16:00",
+        "quantity": 3,
+        "proposedUnitPrice": 175.0,
+        "hasDiscount": true,
+        "discountAmount": 9.0,
+        "finalProposedUnitPrice": 175.0,
+        "minAllowedPriceAtTime": 141.12,
+        "belowMinWarning": false,
+        "superAdminExceptionApproved": false,
+        "superAdminExceptionBy": null,
+        "superAdminExceptionNote": "",
+        "status": "À recontacter",
+        "contactSource": "Téléphone",
+        "discussionCapture": "",
+        "notes": "A demandé un délai de 48h pour valider avec son associé.",
+        "nextContactDate": "2026-12-05T14:00:00.000Z",
+        "remindBeforeHours": 4,
+        "collaboratorId": "660000000000000000000001",
+        "collaboratorName": "Ahmed Amine Nafti",
+        "convertedSaleId": null
+      }
+    ],
+    "followups": [
+      {
+        "_id": "660000000000000000001081",
+        "clientId": "660000000000000000001001",
+        "interactionId": "660000000000000000001051",
+        "targetType": "product",
+        "productId": "660000000000000000000701",
+        "packId": null,
+        "scheduledDate": "2026-12-06T00:00:00.000Z",
+        "scheduledTime": "17:00",
+        "reason": "Relance confirmation commande 6× Écouteurs Bluetooth Pro à 52 DT",
+        "notes": "Appeler avant la fermeture à 17h.",
+        "status": "À faire",
+        "remindBeforeHours": 12,
+        "discussionCapture": "",
+        "assignedTo": "660000000000000000000001",
+        "assignedToName": "Ahmed Amine Nafti",
+        "createdBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000001082",
+        "clientId": "660000000000000000001003",
+        "interactionId": "660000000000000000001053",
+        "targetType": "pack",
+        "productId": null,
+        "packId": "660000000000000000000902",
+        "scheduledDate": "2026-12-05T00:00:00.000Z",
+        "scheduledTime": "14:00",
+        "reason": "Retour associé pour 3× Pack Sport & Vitalité",
+        "notes": "Relancer sur WhatsApp si pas de réponse.",
+        "status": "En cours",
+        "remindBeforeHours": 4,
+        "discussionCapture": "",
+        "assignedTo": "660000000000000000000001",
+        "assignedToName": "Ahmed Amine Nafti",
+        "createdBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000001083",
+        "clientId": "660000000000000000001004",
+        "interactionId": null,
+        "targetType": "product",
+        "productId": "660000000000000000000707",
+        "packId": null,
+        "scheduledDate": "2026-12-02T00:00:00.000Z",
+        "scheduledTime": "10:00",
+        "reason": "Envoyer fiche technique Robot Éducatif",
+        "notes": "Photos envoyées.",
+        "status": "Terminé",
+        "remindBeforeHours": 2,
+        "discussionCapture": "",
+        "assignedTo": "660000000000000000000001",
+        "assignedToName": "Ahmed Amine Nafti",
+        "createdBy": "660000000000000000000001"
+      }
+    ],
+    "sales": [
+      {
+        "_id": "660000000000000000001101",
+        "saleNumber": "VNT-2026-001",
+        "clientId": "660000000000000000001002",
+        "interactionId": "660000000000000000001052",
+        "targetType": "product",
+        "productId": "660000000000000000000705",
+        "packId": null,
+        "quantity": 1,
+        "unitPrice": 119.0,
+        "discount": 0,
+        "totalPrice": 119.0,
+        "saleDate": "2026-12-04T13:00:00.000Z",
+        "status": "Livrée",
+        "stockState": "deducted",
+        "notes": "Livrée à Tunis Centre et payée comptant.",
+        "createdBy": "660000000000000000000001",
+        "updatedBy": "660000000000000000000001"
+      }
+    ],
+    "storeorders": [
+      {
+        "_id": "660000000000000000001201",
+        "orderNumber": "CMD-2026-101",
+        "customerId": null,
+        "customerName": "Amira Ben Ali",
+        "customerPhone": "21456789",
+        "normalizedPhone": "21456789",
+        "deliveryAddress": "14 Rue de Marseille",
+        "city": "Tunis",
+        "deliveryNotes": "Appeler 15 min avant livraison.",
+        "source": "Site Web",
+        "paymentMethod": "cash_on_delivery",
+        "items": [
+          {
+            "itemType": "product",
+            "itemId": "660000000000000000000701",
+            "name": "Écouteurs Bluetooth Pro",
+            "reference": "MS-AUD-001",
+            "image": "/uploads/multishopnews/ecouteurs-bluetooth-pro.svg",
+            "quantity": 1,
+            "unitPrice": 59.9,
+            "totalPrice": 59.9
+          }
+        ],
+        "totalAmount": 59.9,
+        "status": "Confirmée (par tél)",
+        "courierStatus": "Prise par le livreur",
+        "deliveryStatus": "Livrée au client",
+        "stockState": "deducted",
+        "duplicateReviewed": true,
+        "notes": "Commande livrée et encaissée.",
+        "createdBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000001202",
+        "orderNumber": "CMD-2026-102",
+        "customerId": null,
+        "customerName": "Mohamed Gharbi",
+        "customerPhone": "98321654",
+        "normalizedPhone": "98321654",
+        "deliveryAddress": "Avenue Mohamed V",
+        "city": "Sousse",
+        "deliveryNotes": "Livraison matinée souhaitée.",
+        "source": "Instagram",
+        "paymentMethod": "cash_on_delivery",
+        "items": [
+          {
+            "itemType": "product",
+            "itemId": "660000000000000000000701",
+            "name": "Écouteurs Bluetooth Pro",
+            "reference": "MS-AUD-001",
+            "image": "/uploads/multishopnews/ecouteurs-bluetooth-pro.svg",
+            "quantity": 1,
+            "unitPrice": 59.9,
+            "totalPrice": 59.9
+          }
+        ],
+        "totalAmount": 59.9,
+        "status": "Confirmée (par tél)",
+        "courierStatus": "Prise par le livreur",
+        "deliveryStatus": "En cours de livraison",
+        "stockState": "reserved",
+        "duplicateReviewed": false,
+        "notes": "Colis expédié via livreur Sousse.",
+        "createdBy": "660000000000000000000001"
+      },
+      {
+        "_id": "660000000000000000001203",
+        "orderNumber": "CMD-2026-103",
+        "customerId": null,
+        "customerName": "Salma Dridi",
+        "customerPhone": "55412890",
+        "normalizedPhone": "55412890",
+        "deliveryAddress": "Cité Ennasr 2, Résidence Jasmine",
+        "city": "Ariana",
+        "deliveryNotes": "",
+        "source": "Site Web",
+        "paymentMethod": "cash_on_delivery",
+        "items": [
+          {
+            "itemType": "pack",
+            "itemId": "660000000000000000000901",
+            "name": "Pack Audio Duo (Écouteurs Pro + Enceinte)",
+            "reference": "PACK-AUD-01",
+            "image": "/uploads/multishopnews/pack-audio-duo.svg",
+            "quantity": 1,
+            "unitPrice": 98.0,
+            "totalPrice": 98.0
+          }
+        ],
+        "totalAmount": 98.0,
+        "status": "En cours",
+        "courierStatus": "Pas encore prise par le livreur",
+        "deliveryStatus": "En cours de livraison",
+        "stockState": "none",
+        "duplicateReviewed": false,
+        "notes": "À confirmer par téléphone.",
+        "createdBy": null
+      },
+      {
+        "_id": "660000000000000000001204",
+        "orderNumber": "CMD-2026-104",
+        "customerId": null,
+        "customerName": "Salma Dridi",
+        "customerPhone": "+216 55 412 890",
+        "normalizedPhone": "55412890",
+        "deliveryAddress": "Cité Ennasr 2, Ariana",
+        "city": "Ariana",
+        "deliveryNotes": "A commandé aussi via message page Facebook.",
+        "source": "Facebook",
+        "paymentMethod": "cash_on_delivery",
+        "items": [
+          {
+            "itemType": "pack",
+            "itemId": "660000000000000000000901",
+            "name": "Pack Audio Duo (Écouteurs Pro + Enceinte)",
+            "reference": "PACK-AUD-01",
+            "image": "/uploads/multishopnews/pack-audio-duo.svg",
+            "quantity": 1,
+            "unitPrice": 98.0,
+            "totalPrice": 98.0
+          }
+        ],
+        "totalAmount": 98.0,
+        "status": "En cours",
+        "courierStatus": "Pas encore prise par le livreur",
+        "deliveryStatus": "En cours de livraison",
+        "stockState": "none",
+        "duplicateReviewed": false,
+        "notes": "Doublon potentiel multi-sources (Site Web + Facebook) à vérifier lors de l'appel.",
+        "createdBy": "660000000000000000000001"
+      }
+    ],
+    "activitylogs": [
+      {
+        "_id": "660000000000000000001301",
+        "actorType": "staff",
+        "actorId": "660000000000000000000001",
+        "actorName": "Ahmed Amine Nafti",
+        "actorRole": "super_admin",
+        "action": "Import complet base multishopnews",
+        "entityType": "StoreSettings",
+        "entityId": "660000000000000000000010",
+        "entityLabel": "multishopnews",
+        "details": "Initialisation des données réelles de catalogue, sourcing, stock, prospection et commandes."
+      },
+      {
+        "_id": "660000000000000000001302",
+        "actorType": "staff",
+        "actorId": "660000000000000000000001",
+        "actorName": "Ahmed Amine Nafti",
+        "actorRole": "super_admin",
+        "action": "Réception commande fournisseur",
+        "entityType": "PurchaseOrder",
+        "entityId": "660000000000000000000651",
+        "entityLabel": "ACH-2026-001",
+        "details": "30 × Écouteurs Bluetooth Pro entrés en stock."
+      },
+      {
+        "_id": "660000000000000000001303",
+        "actorType": "staff",
+        "actorId": "660000000000000000000001",
+        "actorName": "Ahmed Amine Nafti",
+        "actorRole": "super_admin",
+        "action": "Négociation grossiste enregistrée",
+        "entityType": "Supplier",
+        "entityId": "660000000000000000000402",
+        "entityLabel": "Sfax Electro Distribution",
+        "details": "Offre 112 DT sur Mini Projecteur LED Portable HD — rappel programmé."
+      },
+      {
+        "_id": "660000000000000000001304",
+        "actorType": "staff",
+        "actorId": "660000000000000000000001",
+        "actorName": "Ahmed Amine Nafti",
+        "actorRole": "super_admin",
+        "action": "Négociation client enregistrée",
+        "entityType": "Interaction",
+        "entityId": "660000000000000000001051",
+        "entityLabel": "Yassine Khelifi (Boutique El Menzah)",
+        "details": "6 × Écouteurs Bluetooth Pro à 52 DT/u (Prix min : 43.554 DT)."
+      }
+    ]
+  }
+}

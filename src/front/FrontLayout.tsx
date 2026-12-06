@@ -20,7 +20,7 @@ import type { CategoryItem } from '../lib/types.ts';
 
 export function FrontLayout({ children }: { children: React.ReactNode }) {
   const { path, navigate } = useRouter();
-  const { customer, cartCount, notify } = useApp();
+  const { customer, cartCount, notify, storeSettings } = useApp();
   const [searchQuery, setSearchQuery] = useState('');
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [catOpen, setCatOpen] = useState(false);
@@ -74,7 +74,7 @@ export function FrontLayout({ children }: { children: React.ReactNode }) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
           {/* Brand Logo */}
           <Link to="/" className="shrink-0">
-            <MultiShopLogo size="md" />
+            <MultiShopLogo size="md" logoUrl={storeSettings?.logoUrl} storeName={storeSettings?.storeName} />
           </Link>
 
           {/* Center Nav Links */}
@@ -346,7 +346,7 @@ export function FrontLayout({ children }: { children: React.ReactNode }) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="space-y-3">
             <div className="inline-block bg-white px-3 py-1.5 rounded-xl">
-              <MultiShopLogo size="sm" />
+              <MultiShopLogo size="sm" logoUrl={storeSettings?.logoUrl} storeName={storeSettings?.storeName} />
             </div>
             <p className="text-sm text-slate-400 leading-relaxed">
               Votre boutique en ligne en Tunisie. Qualité, choix et paiement à la livraison en toute sécurité.
@@ -375,7 +375,7 @@ export function FrontLayout({ children }: { children: React.ReactNode }) {
             <ul className="space-y-2 text-sm text-slate-400">
               <li>Livraison partout en Tunisie</li>
               <li>Paiement à la livraison</li>
-              <li><Link to="/a-propos" className="hover:text-white transition-colors">À propos de MultiShop</Link></li>
+              <li><Link to="/a-propos" className="hover:text-white transition-colors">À propos de {storeSettings?.storeName || 'MultiShop'}</Link></li>
               <li className="pt-2">
                 <Link
                   to="/admin"
@@ -388,7 +388,7 @@ export function FrontLayout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <div className="border-t border-slate-800 py-4 text-center text-xs text-slate-500">
-          © {new Date().getFullYear()} MultiShop Tunisie. Tous droits réservés.
+          © {new Date().getFullYear()} {storeSettings?.storeName || 'MultiShop'} Tunisie. Tous droits réservés.
         </div>
       </footer>
     </div>
